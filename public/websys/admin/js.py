@@ -23,7 +23,6 @@ def build_js(context):
     return js
 
 #------------------------------------------------------------------------------
-def main():
-    context = websys.on_access()
+def main(context):
     js = build_js(context)
     util.send_response(js, 'text/javascript')

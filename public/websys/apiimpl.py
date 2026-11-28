@@ -92,8 +92,12 @@ def cmd_logout(context):
     headers = None
     if self_logout:
         context.set_session_info(None)
+        context.set_user_info(None)
+        context.set_authenticated(False)
+        context.set_authorized(False)
         context.set_timestamp(None)
-        headers = websys.build_logout_cookies()
+        if context.get_auth_type() != 'bearer':
+            headers = websys.build_logout_cookies()
 
     cb_url = websys.get_request_param('url')
     res_body = {
@@ -706,13 +710,9 @@ def get_session_list_from_session(context):
 # main
 #----------------------------------------------------------
 def main():
-    if not websys.is_valid_api_request():
-        websys.send_result_json('FORBIDDEN')
-        return
-
     context = websys.on_access()
-    cmd = websys.get_request_param('cmd')
 
+    cmd = websys.get_request_param('cmd')
     if cmd is None:
         websys.send_result_json('ERR_NO_CMD_SPECIFIED', body=cmd)
         return

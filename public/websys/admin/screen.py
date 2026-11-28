@@ -98,7 +98,7 @@ def main():
     context = websys.on_access()
     res = util.get_request_param('res')
     if res == 'js':
-        js.main()
+        js.main(context)
         return
 
     if context.is_authorized():

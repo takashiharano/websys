@@ -66,7 +66,8 @@ def save_file():
 
 #------------------------------------------------------------------------------
 def handle_multipart_form_data(root_path, target_path, auth_required, can_write):
-    if not can_write or not websys.is_valid_api_request():
+    method = os.environ.get('REQUEST_METHOD')
+    if not can_write or method != 'POST':
         util.send_response('FORBIDDEN', status=403)
         return
 
@@ -102,7 +103,8 @@ def main(root_path, target_path, auth_required, upload=False):
     mode = util.get_request_param('mode')
 
     if mode == 'delete':
-        if not can_write or not websys.is_valid_api_request():
+        method = os.environ.get('REQUEST_METHOD')
+        if not can_write or method != 'POST':
             util.send_response('FORBIDDEN', status=403)
             return
 

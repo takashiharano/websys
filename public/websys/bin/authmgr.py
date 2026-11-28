@@ -21,80 +21,43 @@ ALGOTRITHM = websysconf.ALGOTRITHM
 #  uid
 #  pw: SHA-256(pw + uid)
 #----------------------------------------------------------
-def login(uid, pw):
+def login(uid, pw, api_login=False):
     host = websys.get_host_name()
     if websys.synchronize_start():
         try:
-            ret = do_login(uid, pw, host)
+            ret = do_login(uid, pw, host, api_login)
         finally:
             websys.synchronize_end()
         return ret
-    raise Exception('ERROR')
+    raise Exception('SYSTEM_BUSY')
 
-def do_login(uid, pw, host):
-    try:
-        login_info = _login(uid, pw, host)
-    except Exception as e:
-        status = str(e)
-        if status == 'USER_NOT_FOUND':
-            write_login_log(status, '', host)
-            status = 'FAILED'
+def do_login(uid, pw, host, api_login):
+    auth_result = authenticate(uid, pw)
+
+    auth_status = auth_result['status']
+
+    if auth_status != 'OK':
+        if auth_status == 'USER_NOT_FOUND':
+            write_login_log(auth_status, '', host)
+            auth_status = 'FAILED'
         else:
-            write_login_log(status, uid, host)
-        raise Exception(status)
+            write_login_log(auth_status, uid, host)
+        raise Exception(auth_status)
 
-    session_info = login_info['session_info']
-    sessionmgr.set_current_session_info_to_global(session_info)
+    user_info = auth_result['user_info']
+    user_status_info = auth_result['user_status_info']
 
     status = 'OK'
-    user_info = login_info['user_info']
     flags = user_info['flags']
     if flags & usermgr.U_FLG_NEED_PW_CHANGE:
         status = 'NEED_PWD_CHG'
+        if api_login:
+            write_login_log(status, uid, host)
+            raise Exception(status)
 
-    login_info['status'] = status
+    new_session_info = sessionmgr.create_and_register_session_info(uid, host, api_login)
 
-    write_login_log(status, uid, host, session_info)
-    return login_info
-
-def _login(uid, pw, host):
-    user_info = usermgr.get_user_info(uid)
-    if user_info is None:
-        raise Exception('USER_NOT_FOUND')
-
-    if usermgr.is_disabled(user_info):
-        raise Exception('DISABLED')
-
-    LOGIN_FAILURE_MAX = websysconf.LOGIN_FAILURE_MAX
-    LOGIN_LOCK_PERIOD_SEC = websysconf.LOGIN_LOCK_PERIOD_SEC
-    now = util.get_timestamp()
-    user_status_info = usermgr.load_user_status_info(uid)
-
-    if LOGIN_FAILURE_MAX > 0 and user_status_info['login_failed_count'] >= LOGIN_FAILURE_MAX:
-        diff_t = now - user_status_info['login_failed_time']
-        if LOGIN_LOCK_PERIOD_SEC == 0 or diff_t <= LOGIN_LOCK_PERIOD_SEC:
-            raise Exception('LOCKED')
-        else:
-            user_status_info['login_failed_count'] = 0
-            user_status_info['login_failed_time'] = 0
-
-    if usermgr.is_expired(user_info, now):
-        raise Exception('EXPIRED')
-
-    user_pw = usermgr.get_user_password(uid)
-    pw2 = util.hash(pw, ALGOTRITHM)
-    if pw2 != user_pw:
-        user_status_info['login_failed_count'] += 1
-        user_status_info['login_failed_time'] = now
-        usermgr.write_user_status_info(uid, user_status_info)
-        raise Exception('FAILED')
-
-    new_session_info = sessionmgr.create_and_register_session_info(uid, host)
-    loggedin_user_info = user_info
-    login_info = {
-        'session_info': new_session_info,
-        'user_info': loggedin_user_info
-    }
+    now = new_session_info['time']
 
     user_status_info['last_access'] = now
     user_status_info['last_login'] = now
@@ -105,7 +68,64 @@ def _login(uid, pw, host):
     sid = new_session_info['sid']
     sessionmgr.write_user_timeline_log(uid, sid, now, 'LOGIN')
 
+    sessionmgr.set_current_session_info_to_global(new_session_info)
+    write_login_log(status, uid, host, new_session_info)
+
+    login_info = {
+        'status': status,
+        'session_info': new_session_info,
+        'user_info': user_info
+    }
     return login_info
+
+def authenticate(uid, pw):
+    status = 'OK'
+    user_info = usermgr.get_user_info(uid)
+    user_status_info = None
+
+    while True:
+        if user_info is None:
+            status = 'USER_NOT_FOUND'
+            break
+
+        if usermgr.is_disabled(user_info):
+            status = 'DISABLED'
+            break
+
+        LOGIN_FAILURE_MAX = websysconf.LOGIN_FAILURE_MAX
+        LOGIN_LOCK_PERIOD_SEC = websysconf.LOGIN_LOCK_PERIOD_SEC
+        now = util.get_timestamp()
+        user_status_info = usermgr.load_user_status_info(uid)
+
+        if LOGIN_FAILURE_MAX > 0 and user_status_info['login_failed_count'] >= LOGIN_FAILURE_MAX:
+            diff_t = now - user_status_info['login_failed_time']
+            if LOGIN_LOCK_PERIOD_SEC == 0 or diff_t <= LOGIN_LOCK_PERIOD_SEC:
+                status = 'LOCKED'
+                break
+            else:
+                user_status_info['login_failed_count'] = 0
+                user_status_info['login_failed_time'] = 0
+
+        if usermgr.is_expired(user_info, now):
+            status = 'EXPIRED'
+            break
+
+        user_pw = usermgr.get_user_password(uid)
+        pw2 = util.hash(pw, ALGOTRITHM)
+        if pw2 != user_pw:
+            user_status_info['login_failed_count'] += 1
+            user_status_info['login_failed_time'] = now
+            usermgr.write_user_status_info(uid, user_status_info)
+            status = 'FAILED'
+
+        break
+
+    result = {
+        'status': status,
+        'user_info': user_info,
+        'user_status_info': user_status_info
+    }
+    return result
 
 #----------------------------------------------------------
 # logout
@@ -121,13 +141,13 @@ def logout(sid, renew=False):
     return session
 
 #----------------------------------------------------------
-# auth
+# verify_session
 #----------------------------------------------------------
-def auth(session_info, user_info):
-    status = _auth(session_info=session_info, user_info=user_info)
+def verify_session(session_info, user_info):
+    status = _verify_session(session_info=session_info, user_info=user_info)
     return status == 'OK'
 
-def _auth(session_info, user_info):
+def _verify_session(session_info, user_info):
     status = 'OK'
 
     if session_info is None:

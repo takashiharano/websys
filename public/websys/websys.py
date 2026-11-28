@@ -7,6 +7,7 @@ import os
 import sys
 
 sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
+import websysenv
 import websysconf
 import util
 import xb64
@@ -32,9 +33,9 @@ def init(http_scramble=None):
     g_http_scramble = http_scramble
     reset_request_query_cache()
 
-#----------------------------------------------------------
+#------------------------------------------------------------------------------
 # set root path
-#----------------------------------------------------------
+#------------------------------------------------------------------------------
 def set_root_path(path):
     global g_root_path
     g_root_path = path
@@ -45,6 +46,7 @@ def set_root_path(path):
 class WebContext:
     def __init__(self):
         self.status = ''
+        self.auth_type = None
         self.session_info = None
         self.user_info = None
         self.authenticated = False
@@ -52,6 +54,12 @@ class WebContext:
         self.all_group_info = None
         self.all_group_info_loaded = False
         self.timestamp = None
+
+    def get_auth_type(self):
+        return self.auth_type
+
+    def set_auth_type(self, auth_type):
+        self.auth_type = auth_type
 
     def get_status(self):
         return self.status
@@ -201,9 +209,16 @@ class WebContext:
     def set_timestamp(self, ts):
         self.timestamp = ts
 
-#----------------------------------------------------------
+#------------------------------------------------------------------------------
+def get_bearer_token(authorization):
+    m = util.str_find(authorization.strip(), r'\A(?i:Bearer) +([A-Za-z0-9._~+/\-]+=*)\Z')
+    if m is None:
+        return None
+    return m.group(1)
+
+#------------------------------------------------------------------------------
 # on access
-#----------------------------------------------------------
+#------------------------------------------------------------------------------
 def on_access():
     reset_request_query_cache()
 
@@ -215,19 +230,41 @@ def on_access():
     #}
     context = WebContext()
 
-    sid = util.get_cookie_val(websysconf.SESSION_COOKIE_NAME)
+    set_context_to_global(context)
+    sessionmgr.set_current_session_info_to_global(None)
+
+    authorization = os.environ.get('HTTP_AUTHORIZATION')
+
+    if authorization is None:
+        sid = util.get_cookie_val(websysconf.SESSION_COOKIE_NAME)
+        if sid is not None:
+            context.set_auth_type('cookie')
+
+        method = os.environ.get('REQUEST_METHOD', '')
+        if method not in ('GET', 'HEAD', 'OPTIONS'):
+            origin = os.environ.get('HTTP_ORIGIN', '')
+            if origin != websysenv.CSRF_ALLOWED_ORIGIN:
+                context.set_status('FORBIDDEN')
+                return context
+    else:
+        context.set_auth_type('bearer')
+        init(http_scramble=False)
+
+        sid = get_bearer_token(authorization)
+        if sid is None:
+            context.set_status('INVALID_REQUEST')
+            return context
+
     host = get_host_name() if sid is not None and not sid.startswith('a_') else ''
 
     if synchronize_start():
         try:
-            context = _on_access(context, sid, host)
             context.set_status('OK')
+            context = _on_access(context, sid, host)
         finally:
             synchronize_end()
     else:
         context.set_status('SYSTEM_BUSY')
-
-    set_context_to_global(context)
 
     return context
 
@@ -235,15 +272,27 @@ def _on_access(context, sid, host):
     now = util.get_timestamp()
     now_ms = int(now * 1000)
     is_managed = False
+    is_bearer = context.get_auth_type() == 'bearer'
     sessions = sessionmgr.get_all_sessions_info(clear_expired=True, now=now)
 
-    if sid in sessions:
+    if sid in sessions and sessionmgr.is_ui_session(sid) == (not is_bearer):
         session_info = sessions[sid]
         uid = session_info['uid']
         user_info = usermgr.get_user_info(uid)
-        if user_info is None:
+
+        if not authmgr.verify_session(session_info, user_info):
+            if is_bearer:
+                context.set_status('INVALID_TOKEN')
             return context
+
+        if is_bearer and user_info['flags'] & usermgr.U_FLG_NEED_PW_CHANGE:
+            context.set_status('NEED_PWD_CHG')
+            return context
+
         is_managed = True
+    elif is_bearer:
+        context.set_status('INVALID_TOKEN')
+        return context
     else:
         # Anonymous
         anonymous_session_sec = sessionmgr.get_anonymous_session_period_sec()
@@ -266,27 +315,28 @@ def _on_access(context, sid, host):
 
         context.set_timestamp(ts)
 
-    sessionmgr.set_current_session_info_to_global(session_info)
-    context.set_session_info(session_info)
-
     if is_managed:
         app_id = get_app_id()
         session_info = sessionmgr.update_last_access_info(uid, sid, app_id, host)
-        sessionmgr.set_current_session_info_to_global(session_info)
 
-        context.set_session_info(session_info)
+        if session_info is None:
+            if is_bearer:
+                context.set_status('INVALID_TOKEN')
+            return context
+
         context.set_user_info(user_info) # see usermgr.create_user() for object fields
+        context.set_authenticated(True)
 
-        authenticated = authmgr.auth(session_info, user_info)
-        context.set_authenticated(authenticated)
-
-        authorized = authenticated
+        authorized = True
 
         flags = user_info['flags']
         if flags & usermgr.U_FLG_NEED_PW_CHANGE:
             authorized = False
 
         context.set_authorized(authorized)
+
+    sessionmgr.set_current_session_info_to_global(session_info)
+    context.set_session_info(session_info)
 
     return context
 
@@ -309,9 +359,9 @@ def set_context_to_global(context):
     global current_context
     current_context = context
 
-#----------------------------------------------------------
+#------------------------------------------------------------------------------
 # Get Request Param
-#----------------------------------------------------------
+#------------------------------------------------------------------------------
 def reset_request_query_cache():
     global query
     global query_cached
@@ -379,14 +429,15 @@ def get_request_param_as_bool(key=None, as_true='true'):
 def get_raw_request_param(key=None, default=None):
     return get_request_param(key, default)
 
-#----------------------------------------------------------
+#------------------------------------------------------------------------------
 # login
-#----------------------------------------------------------
-def login(context, id, pw):
-    invalidate_existing_session(context)
+#------------------------------------------------------------------------------
+def login(context, uid, pw, api_login=False):
+    if not api_login:
+        invalidate_existing_session(context)
 
     try:
-        login_info = authmgr.login(id, pw)
+        login_info = authmgr.login(uid, pw, api_login)
         session_info = login_info['session_info']
         user_info = login_info['user_info']
 
@@ -395,6 +446,9 @@ def login(context, id, pw):
 
         sid = session_info['sid']
         status = login_info['status']
+
+        context.set_authenticated(True)
+        context.set_authorized(status == 'OK')
 
         body = {
             'sid': sid
@@ -424,9 +478,9 @@ def invalidate_existing_session(context):
             context.set_authorized(False)
             context.set_timestamp(timestamp_millis)
 
-#----------------------------------------------------------
+#------------------------------------------------------------------------------
 # logout
-#----------------------------------------------------------
+#------------------------------------------------------------------------------
 def logout(sid):
     return authmgr.logout(sid)
 
@@ -439,16 +493,16 @@ def build_logout_cookies():
         cookies.append({'Set-Cookie': cookie})
     return cookies
 
-#----------------------------------------------------------
+#------------------------------------------------------------------------------
 # get ip addr
-#----------------------------------------------------------
+#------------------------------------------------------------------------------
 def get_ip_addr():
     addr = util.get_ip_addr()
     return addr
 
-#----------------------------------------------------------
+#------------------------------------------------------------------------------
 # get host name
-#----------------------------------------------------------
+#------------------------------------------------------------------------------
 def get_host_name():
     if websysconf.USE_HOSTNAME:
         host = util.get_host_name()
@@ -456,17 +510,20 @@ def get_host_name():
         host = ''
     return host
 
-#----------------------------------------------------------
+#------------------------------------------------------------------------------
 # get user agent
-#----------------------------------------------------------
+#------------------------------------------------------------------------------
 def get_user_agent():
     return util.get_user_agent()
 
-#----------------------------------------------------------
+#------------------------------------------------------------------------------
 # build session cookie
-#----------------------------------------------------------
+#------------------------------------------------------------------------------
 def get_response_cookies(context):
     if context is None:
+        return None
+
+    if context.get_auth_type() == 'bearer':
         return None
 
     for_anonymous = True
@@ -512,9 +569,9 @@ def build_cookie_for_clear(name):
     cookie = util.build_cookie_for_clear(name, path='/', http_only=True)
     return cookie
 
-#----------------------------------------------------------
+#------------------------------------------------------------------------------
 # send response
-#----------------------------------------------------------
+#------------------------------------------------------------------------------
 def send_response(result, type, headers=None, encoding=None, scramble=None, status=200):
     if scramble is None:
         scramble = g_http_scramble
@@ -544,13 +601,13 @@ def _send_response(result, type, headers=None, encoding=None, scramble=False, st
 
     util.send_response(content, type, headers=headers, status=status)
 
-#----------------------------------------------------------
+#------------------------------------------------------------------------------
 def send_result_json(status, body=None, headers=None, http_headers=None, scramble=None):
     result = util.build_result_object(status, body, headers)
     content = util.to_json(result)
     send_response(content, 'application/json', headers=http_headers, scramble=scramble)
 
-#----------------------------------------------------------
+#------------------------------------------------------------------------------
 # Blue Screen
 def blue_screen(msg=None):
     if msg is None:
@@ -576,7 +633,7 @@ body, pre {
 </html>'''
     send_response(html, 'text/html')
 
-#----------------------------------------------------------
+#------------------------------------------------------------------------------
 # Auth Redirection
 #
 #    if context.is_authorized() or context.has_permission('privilege_name'):
@@ -609,7 +666,7 @@ def build_auth_redirection_screen(root_path):
     html += '</html>'
     return html
 
-#----------------------------------------------------------
+#------------------------------------------------------------------------------
 def get_user_full_name(uid, default=None):
     user_full_name = default
     if default is None:
@@ -640,22 +697,9 @@ def get_user_localized_name(uid, default=None):
         user_localized_name = user_info['localized_name']
     return user_localized_name
 
-#----------------------------------------------------------
+#------------------------------------------------------------------------------
 def synchronize_start():
     return util.file_lock(LOCK_FILE_PATH, 15, 0.2)
 
 def synchronize_end():
     util.file_unlock(LOCK_FILE_PATH)
-
-#----------------------------------------------------------
-def is_valid_api_request():
-    method = os.environ.get('REQUEST_METHOD', '')
-    origin = os.environ.get('HTTP_ORIGIN', '')
-
-    if method != 'POST':
-        return False
-
-    if origin != websysconf.CSRF_ALLOWED_ORIGIN:
-        return False
-
-    return True

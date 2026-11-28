@@ -925,11 +925,11 @@ main.buildSessionInfoHtml = function(sessions, now) {
   if (!sessions) return html;
   for (var i = 0; i < sessions.length; i++) {
     var session = sessions[i];
-    html += main.buildSessionInfoOne(session, now);
+    html += main.buildSessionInfoOne(session, now, i);
   }
   return html;
 };
-main.buildSessionInfoOne = function(session, now) {
+main.buildSessionInfoOne = function(session, now, idx) {
   var cSid = websys.getSessionId();
   var uid = session['uid'];
   var full_name = session['user_full_name'];
@@ -963,13 +963,12 @@ main.buildSessionInfoOne = function(session, now) {
   var loginTime = util.getDateTimeString(loginT, DATETIME_FORMAT);
   var laTimeStr = util.getDateTimeString(laTime, DATETIME_FORMAT);
   var ssid = util.snip(sid, 7, 3, '..');
-  var sid7 = util.snip(sid, 7, 0, '');
   var brws = util.getBrowserInfo(ua);
   var dispUa = brws.name + ' ' + brws.version;
   var led = main.buildLedHtml(now, laTime, false, true);
   var ssidLink = '<span class="pseudo-link link-button" onclick="main.confirmLogoutSession(\'' + uid + '\', \'' + sid + '\');" data-tooltip="' + sid + '">' + ssid + '</span>';
   var dispSid = ((sid == cSid) ? '<span class="text-skyblue" style="cursor:default;margin-right:2px;" data-tooltip2="Current Session">*</span>' : '<span style="cursor:default;margin-right:2px;">&nbsp;</span>') + ssidLink;
-  var timeId = 'tm-' + sid7;
+  var timeId = 'tm-' + idx;
   var tmspan = '<span id="' + timeId + '"></span>';
 
   var slotTimestampHistories = session['timeline_log'];

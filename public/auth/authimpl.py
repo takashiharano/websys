@@ -15,6 +15,7 @@ import websys
 
 SCREEN_TYPE = 1
 
+#------------------------------------------------------------------------------
 def build_html():
     html = '''
 <!DOCTYPE html>
@@ -448,6 +449,7 @@ window.addEventListener('load', onLoad, true);
 '''
     return html
 
+#------------------------------------------------------------------------------
 def print_screen():
     srcurl = util.get_request_param('srcurl', '')
     srcurl_json = util.to_json(srcurl).replace('<', '\\u003c')
@@ -459,24 +461,29 @@ def print_screen():
 def proc_login():
     try:
         data = util.from_json(util.read_stdin().decode())
-        id = data['id']
+        uid = data['username']
         password = data['password']
 
-        if not id or not password:
-            return 'INVALID_REQUEST'
+        if not uid or not password:
+            return {'status': 'INVALID_REQUEST'}
 
-        pw = util.hash(password + id, 'SHA-256')
+        pw = util.hash(password + uid, 'SHA-256')
     except (ValueError, KeyError, TypeError):
-        return 'INVALID_REQUEST'
+        return {'status': 'INVALID_REQUEST'}
 
-    context = websys.on_access()
-    if context.get_status() != 'OK':
-        return context.get_status()
+    context = websys.WebContext()
+    login_result = websys.login(context, uid, pw, api_login=True)
 
-    result = websys.login(context, id, pw)
-    return result['status']
+    status = login_result['status']
 
-def send_login_response(status):
+    result = {'status': status}
+    if status == 'OK':
+        result['token'] = login_result['body']['sid']
+
+    return result
+
+#------------------------------------------------------------------------------
+def send_login_response(login_result):
     status_map = {
         'OK': 200,
         'INVALID_REQUEST': 400,
@@ -488,20 +495,20 @@ def send_login_response(status):
         'SYSTEM_BUSY': 503
     }
 
+    status = login_result['status']
+
     http_status = status_map.get(status, 500)
     headers = [{'Cache-Control': 'no-store'}]
 
-    if status in ('OK', 'NEED_PWD_CHG'):
-        cookie = websys.build_cookie_for_clear('ts')
-        headers.append({'Set-Cookie': cookie})
-
     if status == 'OK':
-        result = {'status': 'OK'}
+        token = login_result['token']
+        result = {'token': token}
     else:
-        result = {'error': status if http_status != 500 else 'INTERNAL_ERROR'}
+        result = {'error': 'INTERNAL_SERVER_ERROR' if http_status == 500 else status}
 
-    websys.send_response(result, 'application/json', headers=headers, status=http_status)
+    util.send_response(result, 'application/json', headers=headers, status=http_status)
 
+#------------------------------------------------------------------------------
 def main():
     method = os.environ.get('REQUEST_METHOD', 'GET')
     content_type = os.environ.get('CONTENT_TYPE', '').split(';', 1)[0].strip().lower()
@@ -511,8 +518,8 @@ def main():
     elif method == 'POST':
         if content_type == 'application/json':
             websys.init(http_scramble=False)
-            status = proc_login()
-            send_login_response(status)
+            result = proc_login()
+            send_login_response(result)
         elif content_type == 'application/x-www-form-urlencoded':
             print_screen()
         else:

@@ -18,6 +18,7 @@ USER_ROOT_PATH = websysconf.USER_ROOT_PATH
 ANONYMOUS_SESSION_PERIOD_SEC = websysconf.ANONYMOUS_SESSION_PERIOD_SEC
 SESSION_TIMEOUT_SEC = websysconf.SESSION_TIMEOUT_SEC
 MAX_SESSIONS_PER_USER = websysconf.MAX_SESSIONS_PER_USER
+MAX_API_TOKENS_PER_USER = websysconf.MAX_API_TOKENS_PER_USER
 ALGOTRITHM = websysconf.ALGOTRITHM
 MIN_FILE_UPDATE_INTERVAL_SEC = 0.25
 
@@ -157,19 +158,42 @@ def get_anonymous_session_period_sec():
 #----------------------------------------------------------
 # Create and register new session info
 #----------------------------------------------------------
-def create_and_register_session_info(uid, host):
+def create_and_register_session_info(uid, host, api_login=False):
     now = util.get_timestamp()
-    new_session_info = create_new_session_info(uid, now, host)
+    new_session_info = create_new_session_info(uid, now, host, api_login)
     append_session_info_to_session_file(uid, new_session_info)
     return new_session_info
 
 #----------------------------------------------------------
 # Create session info
 #----------------------------------------------------------
-def create_new_session_info(uid, now, host):
+def create_new_session_info(uid, now, host, api_login=False):
     sid = generate_session_id(uid)
+
+    if api_login:
+        sid = build_bearer_token(now, uid, sid)
+
     new_session = build_session_info(sid, uid, now, host)
     return new_session
+
+def build_bearer_token(now, uid, sid):
+    now = int(now)
+    exp = now + websysconf.API_TOKEN_VALIDITY_SEC
+
+    # Claims based on RFC 7519, Section 4.1
+    data = {
+        'iss': 'websys',
+        'sub': uid,
+        'aud': 'api',
+        'exp': exp,
+        'nbf': now,
+        'iat': now,
+        'jti': sid
+    }
+
+    j = util.to_json(data)
+    token = util.encode_base64(j)
+    return token
 
 def build_session_info(sid, uid, now, host):
     addr = websys.get_ip_addr()
@@ -213,41 +237,34 @@ def append_session_info_to_session_file(uid, session_info):
 
     if sessions is None:
         sessions = {}
-
-    if len(sessions) >= MAX_SESSIONS_PER_USER:
-        sessions = _trim_sessions(sessions, MAX_SESSIONS_PER_USER - 1)
+    else:
+        sessions = clear_expired_sessions(uid, sessions, session_info['time'])
 
     sid = session_info['sid']
+    ui_session = is_ui_session(sid)
+    max_sessions = MAX_SESSIONS_PER_USER if ui_session else MAX_API_TOKENS_PER_USER
+    sessions = _trim_sessions(sessions, max_sessions - 1, ui_session)
+
     sessions[sid] = session_info
     save_user_sessions(uid, sessions)
 
-def _trim_sessions(sessions, num_of_sessions):
-    time_list = []
+def _trim_sessions(sessions, num_of_sessions, ui_session):
+    session_ids = []
     for sid in sessions:
-        session = sessions[sid]
-        t = session['time']
-        time_list.append(t)
+        if is_ui_session(sid) == ui_session:
+            session_ids.append(sid)
 
-    time_list.sort(reverse=True)
+    session_ids.sort(key=lambda sid: sessions[sid]['time'], reverse=True)
 
-    trimmed_sessions = {}
-    for sid in sessions:
-        session = sessions[sid]
-        t = session['time']
-        if _in_top_n(time_list, num_of_sessions, t):
-            trimmed_sessions[sid] = session
-        else:
-            write_logout_log(session, 'EXCEED_MAX')
+    trimmed_sessions = sessions.copy()
+    for sid in session_ids[num_of_sessions:]:
+        session = trimmed_sessions.pop(sid)
+        write_logout_log(session, 'EXCEED_MAX')
 
     return trimmed_sessions
 
-def _in_top_n(v_list, n, v):
-    if n > len(v_list):
-        n = len(v_list)
-    for i in range(n):
-        if v == v_list[i]:
-            return True
-    return False
+def is_ui_session(sid):
+    return util.match(sid, r'\A[0-9a-f]+\Z')
 
 #----------------------------------------------------------
 # Generate session id
@@ -489,21 +506,33 @@ def clear_expired_sessions(uid, sessions, now):
 
     for sid in sessions:
         session = sessions[sid]
-        try:
-            last_access_time = session['time']
-            if round(now - last_access_time) <= SESSION_TIMEOUT_SEC:
-                new_sessions[sid] = session
-            else:
-                cleared = True
-                write_logout_log(session, 'EXPIRED')
-        except:
-            pass
+        if not is_session_expired(session, now):
+            new_sessions[sid] = session
+        else:
+            cleared = True
+            write_logout_log(session, 'EXPIRED')
 
     if cleared:
         save_user_sessions(uid, new_sessions)
         sessions = new_sessions
 
     return sessions
+
+def is_session_expired(session, now):
+    sid = session['sid']
+
+    if is_ui_session(sid):
+        last_access_time = session['time']
+        expired = round(now - last_access_time) > SESSION_TIMEOUT_SEC
+    else:
+        try:
+            token_json = util.decode_base64(sid)
+            token_data = util.from_json(token_json)
+            expired = now >= token_data['exp']
+        except (ValueError, KeyError, TypeError):
+            expired = True
+
+    return expired
 
 #----------------------------------------------------------
 # Clear user sessions
@@ -536,14 +565,10 @@ def load_all_session_info_from_file(clear_expired=False, now=None):
         uid = user_dirs[i]
         try:
             user_sessions = get_user_sessions(uid)
+            if clear_expired:
+                user_sessions = clear_expired_sessions(uid, user_sessions, now)
         except:
             continue
-
-        if clear_expired:
-            try:
-                user_sessions = clear_expired_sessions(uid, user_sessions, now)
-            except:
-                pass
 
         if user_sessions is None:
             continue
