@@ -11,6 +11,7 @@ sys.path.append(os.path.join(os.path.dirname(__file__), ROOT_DIR + 'libs'))
 import util
 
 sys.path.append(os.path.join(os.path.dirname(__file__), ROOT_DIR + 'websys'))
+import websysconf
 import websys
 
 SCREEN_TYPE = 1
@@ -478,12 +479,12 @@ def proc_login():
 
     result = {'status': status}
     if status == 'OK':
-        result['token'] = login_result['body']['sid']
+        result['access_token'] = login_result['body']['sid']
 
     return result
 
 #------------------------------------------------------------------------------
-def send_login_response(login_result):
+def send_api_login_response(login_result):
     status_map = {
         'OK': 200,
         'INVALID_REQUEST': 400,
@@ -495,18 +496,36 @@ def send_login_response(login_result):
         'SYSTEM_BUSY': 503
     }
 
+    headers = [
+        {'Cache-Control': 'no-store'},
+        {'Pragma': 'no-cache'}
+    ]
+
     status = login_result['status']
-
     http_status = status_map.get(status, 500)
-    headers = [{'Cache-Control': 'no-store'}]
-
-    if status == 'OK':
-        token = login_result['token']
-        result = {'token': token}
-    else:
-        result = {'error': 'INTERNAL_SERVER_ERROR' if http_status == 500 else status}
+    result = build_api_login_result(login_result, http_status)
 
     util.send_response(result, 'application/json', headers=headers, status=http_status)
+
+def build_api_login_result(login_result, http_status):
+    status = login_result['status']
+
+
+    if status == 'OK':
+        access_token = login_result['access_token']
+        expires_in = websysconf.API_TOKEN_VALIDITY_SEC
+        result = {
+            'access_token': access_token,
+            'token_type': 'Bearer',
+            'expires_in': expires_in
+        }
+    else:
+        error_status = status
+        if http_status == 500:
+            error_status = 'INTERNAL_SERVER_ERROR'
+        result = {'error': error_status}
+
+    return result
 
 #------------------------------------------------------------------------------
 def main():
@@ -519,7 +538,7 @@ def main():
         if content_type == 'application/json':
             websys.init(http_scramble=False)
             result = proc_login()
-            send_login_response(result)
+            send_api_login_response(result)
         elif content_type == 'application/x-www-form-urlencoded':
             print_screen()
         else:
