@@ -392,7 +392,7 @@ def get_request_query():
     return query
 
 def get_request_param(key=None, default=None):
-    content_type = os.environ.get('CONTENT_TYPE', '').split(';', 1)[0].strip().lower()
+    content_type = get_content_type()
     if content_type in ('multipart/form-data', 'application/json'):
         return default
 
@@ -429,15 +429,19 @@ def get_request_param_as_bool(key=None, as_true='true'):
 def get_raw_request_param(key=None, default=None):
     return get_request_param(key, default)
 
+def get_content_type():
+    content_type = os.environ.get('CONTENT_TYPE', '').split(';', 1)[0].strip().lower()
+    return content_type
+
 #------------------------------------------------------------------------------
 # login
 #------------------------------------------------------------------------------
-def login(context, uid, pw, api_login=False):
+def login(context, uid, pw_hash, api_login=False):
     if not api_login:
         invalidate_existing_session(context)
 
     try:
-        login_info = authmgr.login(uid, pw, api_login)
+        login_info = authmgr.login(uid, pw_hash, api_login)
         session_info = login_info['session_info']
         user_info = login_info['user_info']
 

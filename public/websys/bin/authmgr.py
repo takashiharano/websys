@@ -19,20 +19,20 @@ ALGOTRITHM = websysconf.ALGOTRITHM
 #----------------------------------------------------------
 # login
 #  uid
-#  pw: SHA-256(pw + uid)
+#  pw_hash: SHA-256(pw + uid)
 #----------------------------------------------------------
-def login(uid, pw, api_login=False):
+def login(uid, pw_hash, api_login=False):
     host = websys.get_host_name()
     if websys.synchronize_start():
         try:
-            ret = do_login(uid, pw, host, api_login)
+            ret = do_login(uid, pw_hash, host, api_login)
         finally:
             websys.synchronize_end()
         return ret
     raise Exception('SYSTEM_BUSY')
 
-def do_login(uid, pw, host, api_login):
-    auth_result = authenticate(uid, pw)
+def do_login(uid, pw_hash, host, api_login):
+    auth_result = authenticate(uid, pw_hash)
 
     auth_status = auth_result['status']
 
@@ -78,7 +78,7 @@ def do_login(uid, pw, host, api_login):
     }
     return login_info
 
-def authenticate(uid, pw):
+def authenticate(uid, pw_hash):
     status = 'OK'
     user_info = usermgr.get_user_info(uid)
     user_status_info = None
@@ -110,9 +110,9 @@ def authenticate(uid, pw):
             status = 'EXPIRED'
             break
 
-        user_pw = usermgr.get_user_password(uid)
-        pw2 = util.hash(pw, ALGOTRITHM)
-        if pw2 != user_pw:
+        user_pw_hash = usermgr.get_user_password_hash(uid)
+        pw_hash2 = util.hash(pw_hash, ALGOTRITHM)
+        if pw_hash2 != user_pw_hash:
             user_status_info['login_failed_count'] += 1
             user_status_info['login_failed_time'] = now
             usermgr.write_user_status_info(uid, user_status_info)

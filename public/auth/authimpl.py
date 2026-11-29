@@ -11,7 +11,6 @@ sys.path.append(os.path.join(os.path.dirname(__file__), ROOT_DIR + 'libs'))
 import util
 
 sys.path.append(os.path.join(os.path.dirname(__file__), ROOT_DIR + 'websys'))
-import websysconf
 import websys
 
 SCREEN_TYPE = 1
@@ -386,7 +385,7 @@ onLoad = function() {
   util.addKeyHandler(13, 'down', auth.onEnterKey);
 
   var opt = {
-   speed: 125
+    speed: 125
   };
   auth.led = new util.Led('#led', opt);
 
@@ -459,87 +458,14 @@ def print_screen():
     util.send_response(html, 'text/html')
 
 #------------------------------------------------------------------------------
-def proc_login():
-    try:
-        data = util.from_json(util.read_stdin().decode())
-        uid = data['username']
-        password = data['password']
-
-        if not uid or not password:
-            return {'status': 'INVALID_REQUEST'}
-
-        pw = util.hash(password + uid, 'SHA-256')
-    except (ValueError, KeyError, TypeError):
-        return {'status': 'INVALID_REQUEST'}
-
-    context = websys.WebContext()
-    login_result = websys.login(context, uid, pw, api_login=True)
-
-    status = login_result['status']
-
-    result = {'status': status}
-    if status == 'OK':
-        result['access_token'] = login_result['body']['sid']
-
-    return result
-
-#------------------------------------------------------------------------------
-def send_api_login_response(login_result):
-    status_map = {
-        'OK': 200,
-        'INVALID_REQUEST': 400,
-        'FAILED': 403,
-        'DISABLED': 403,
-        'EXPIRED': 403,
-        'LOCKED': 403,
-        'NEED_PWD_CHG': 403,
-        'SYSTEM_BUSY': 503
-    }
-
-    headers = [
-        {'Cache-Control': 'no-store'},
-        {'Pragma': 'no-cache'}
-    ]
-
-    status = login_result['status']
-    http_status = status_map.get(status, 500)
-    result = build_api_login_result(login_result, http_status)
-
-    util.send_response(result, 'application/json', headers=headers, status=http_status)
-
-def build_api_login_result(login_result, http_status):
-    status = login_result['status']
-
-
-    if status == 'OK':
-        access_token = login_result['access_token']
-        expires_in = websysconf.API_TOKEN_VALIDITY_SEC
-        result = {
-            'access_token': access_token,
-            'token_type': 'Bearer',
-            'expires_in': expires_in
-        }
-    else:
-        error_status = status
-        if http_status == 500:
-            error_status = 'INTERNAL_SERVER_ERROR'
-        result = {'error': error_status}
-
-    return result
-
-#------------------------------------------------------------------------------
 def main():
     method = os.environ.get('REQUEST_METHOD', 'GET')
-    content_type = os.environ.get('CONTENT_TYPE', '').split(';', 1)[0].strip().lower()
 
     if method == 'GET':
         print_screen()
     elif method == 'POST':
-        if content_type == 'application/json':
-            websys.init(http_scramble=False)
-            result = proc_login()
-            send_api_login_response(result)
-        elif content_type == 'application/x-www-form-urlencoded':
+        content_type = websys.get_content_type()
+        if content_type == 'application/x-www-form-urlencoded':
             print_screen()
         else:
             data = {'error': 'UNSUPPORTED_MEDIA_TYPE'}
