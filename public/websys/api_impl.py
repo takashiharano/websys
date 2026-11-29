@@ -3,6 +3,7 @@
 # Copyright 2020 Takashi Harano
 # Released under the MIT License
 #==============================================================================
+import os
 import websysconf
 import util
 
@@ -706,11 +707,28 @@ def get_session_list_from_session(context):
     session_list = sessionmgr.get_user_sessions(uid)
     return session_list
 
+def preprocess(context):
+    status = context.get_status()
+    if status != 'OK':
+        websys.send_result_json(status)
+        return True
+
+    if context.get_auth_type() != 'bearer':
+        method = os.environ.get('REQUEST_METHOD', '')
+        if method != 'POST':
+            websys.send_result_json('FORBIDDEN')
+            return True
+
+    return False
+
 #----------------------------------------------------------
 # main
 #----------------------------------------------------------
 def main():
     context = websys.on_access()
+
+    if preprocess(context):
+        return
 
     cmd = websys.get_request_param('cmd')
     if cmd is None:
