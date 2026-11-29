@@ -224,13 +224,13 @@ main.buildListHeader = function(columns, sortIdx, sortOrder) {
     sortButton += '>';
     sortButton += '<span';
     if (sortAscClz) {
-       sortButton += ' class="' + sortAscClz + '"';
+      sortButton += ' class="' + sortAscClz + '"';
     }
     sortButton += '>▲</span>';
     sortButton += '<br>';
     sortButton += '<span';
     if (sortDescClz) {
-       sortButton += ' class="' + sortDescClz + '"';
+      sortButton += ' class="' + sortDescClz + '"';
     }
     sortButton += '>▼</span>';
     sortButton += '</span>';
@@ -357,7 +357,7 @@ main.createUserFilterWindow = function(fieldName) {
 main.onUserFilterWindowClose = function() {
   main.userFilterWindow = null;
   main.filteringFieldName = null;
-  main.filteringKeyword = null,
+  main.filteringKeyword = null;
   main.exactMatch = false;
   main.filtering = false;
   main.filterUserByField('', '');
@@ -454,7 +454,7 @@ main._drawUserList = function(items, sortIdx, sortOrder, searchKeyword, filter, 
     var flags = item.flags;
     var statusInfo = item.status_info;
     var loginFailedCount = statusInfo.login_failed_count;
-    var loginFailedTime = util.getDateTimeString(statusInfo.login_failed_time);
+    var loginFailedTime = main.getDateTimeString(statusInfo.login_failed_time, main.INSEC);
     var sessions = statusInfo.sessions;
     var lastAccessDate = main.getDateTimeString(statusInfo.last_access, main.INSEC);
     var lastAccessDateS = main.getDateTimeString(statusInfo.last_access, main.INSEC, '%YYYY-%MM-%DD %W %HH:%mm');
@@ -486,7 +486,6 @@ main._drawUserList = function(items, sortIdx, sortOrder, searchKeyword, filter, 
     var led = main.buildLedHtml(now, statusInfo.last_access, main.INSEC, active);
     var cInd = ((uid == currentUid) ? '<span class="text-skyblue" style="cursor:default;margin-right:2px;" data-tooltip2="You">*</span>' : '<span style="margin-right:2px;">&nbsp;</span>');
 
-    var dispUid = uid;
     var dispUid = util.escHtml(uid);
     var dispFullName = util.escHtml(full_name);
     var dispNativeName = util.escHtml(native_name);
@@ -504,17 +503,17 @@ main._drawUserList = function(items, sortIdx, sortOrder, searchKeyword, filter, 
 
     var searchFieldName = main.filteringFieldName;
     if (searchKeyword) {
-      if (!searchFieldName || (searchFieldName == 'uid'))dispUid = main.highlightKeyword(uid, searchKeyword, searchCaseSensitive);
-      if (!searchFieldName || (searchFieldName == 'full_name'))dispFullName = main.highlightKeyword(full_name, searchKeyword, searchCaseSensitive);
-      if (!searchFieldName || (searchFieldName == 'native_name'))dispNativeName = main.highlightKeyword(native_name, searchKeyword, searchCaseSensitive);
-      if (!searchFieldName || (searchFieldName == 'kana_name'))dispKanaName = main.highlightKeyword(kana_name, searchKeyword, searchCaseSensitive);
-      if (!searchFieldName || (searchFieldName == 'localized_name'))dispLocalizedName = main.highlightKeyword(localized_name, searchKeyword, searchCaseSensitive);
-      if (!searchFieldName || (searchFieldName == 'email'))dispEmail = main.highlightKeyword(email, searchKeyword, searchCaseSensitive);
-      if (!searchFieldName || (searchFieldName == 'groups'))dispGroups = main.highlightKeyword(groups, searchKeyword, searchCaseSensitive);
-      if (!searchFieldName || (searchFieldName == 'privileges'))dispPrivileges = main.highlightKeyword(privileges, searchKeyword, searchCaseSensitive);
-      if (!searchFieldName || (searchFieldName == 'info1'))dispInfo1 = main.highlightKeyword(info1, searchKeyword, searchCaseSensitive);
-      if (!searchFieldName || (searchFieldName == 'info2'))dispInfo2 = main.highlightKeyword(info2, searchKeyword, searchCaseSensitive);
-      if (!searchFieldName || (searchFieldName == 'info3'))dispInfo3 = main.highlightKeyword(info3, searchKeyword, searchCaseSensitive);
+      if (!searchFieldName || (searchFieldName == 'uid')) dispUid = main.highlightKeyword(uid, searchKeyword, searchCaseSensitive);
+      if (!searchFieldName || (searchFieldName == 'full_name')) dispFullName = main.highlightKeyword(full_name, searchKeyword, searchCaseSensitive);
+      if (!searchFieldName || (searchFieldName == 'native_name')) dispNativeName = main.highlightKeyword(native_name, searchKeyword, searchCaseSensitive);
+      if (!searchFieldName || (searchFieldName == 'kana_name')) dispKanaName = main.highlightKeyword(kana_name, searchKeyword, searchCaseSensitive);
+      if (!searchFieldName || (searchFieldName == 'localized_name')) dispLocalizedName = main.highlightKeyword(localized_name, searchKeyword, searchCaseSensitive);
+      if (!searchFieldName || (searchFieldName == 'email')) dispEmail = main.highlightKeyword(email, searchKeyword, searchCaseSensitive);
+      if (!searchFieldName || (searchFieldName == 'groups')) dispGroups = main.highlightKeyword(groups, searchKeyword, searchCaseSensitive);
+      if (!searchFieldName || (searchFieldName == 'privileges')) dispPrivileges = main.highlightKeyword(privileges, searchKeyword, searchCaseSensitive);
+      if (!searchFieldName || (searchFieldName == 'info1')) dispInfo1 = main.highlightKeyword(info1, searchKeyword, searchCaseSensitive);
+      if (!searchFieldName || (searchFieldName == 'info2')) dispInfo2 = main.highlightKeyword(info2, searchKeyword, searchCaseSensitive);
+      if (!searchFieldName || (searchFieldName == 'info3')) dispInfo3 = main.highlightKeyword(info3, searchKeyword, searchCaseSensitive);
     }
 
     var editLink = '<span class="pseudo-link link-button edit-button" onclick="main.editUser(\'' + uid + '\')" aria-label="Edit" data-tooltip2="Edit">' + PENCIL_SVG + '</span>';
@@ -537,8 +536,6 @@ main._drawUserList = function(items, sortIdx, sortOrder, searchKeyword, filter, 
         clz += ' text-red';
       }
       failedCount += '<span class="' + clz + '" data-tooltip="Last failed: ' + loginFailedTime + '" onclick="main.confirmClearLoginFailedCount(\'' + uid + '\');">' + loginFailedCount + '</span>';
-    } else {
-      failedCount += '';
     }
     failedCount += '</td>';
 
@@ -707,7 +704,7 @@ main.searchByKeyword = function(targets, keyword, caseSensitive, exactMatch) {
   for (var i = 0; i < targets.length; i++) {
     var v = targets[i];
     try {
-      var ptn = (exactMatch ? (keyword + ' |' + keyword + '$') : keyword);
+      var ptn = (exactMatch ? '(^| )(' + keyword + ')( |$)' : keyword);
       var re = new RegExp(ptn, flg);
       var r = re.exec(v);
       if (r != null) return true;
@@ -884,7 +881,7 @@ main.buildTimeLineHeader2 = function(now) {
     var ts = main.getTimeSlot(i, nowHH, nowMM);
 
     if ((i >= 10) && (ts == 1)) {
-      html += (i + "").slice(0, 1);
+      html += (i + '').slice(0, 1);
     } else {
       html += i;
     }
@@ -1095,7 +1092,7 @@ main.getTimeslotInd = function(d) {
     ind = 'I';
     d.tt += ' Login';
   } else if (i && i.startsWith('APPID')) {
-    var i = i.replace(/APPID=/, '');
+    i = i.replace(/APPID=/, '');
     d.tt += ' ' + i;
   }
   var ttStr = util.escHtml(util.escHtml(d.tt));
@@ -1255,8 +1252,8 @@ main.openUserInfoEditorWindow = function(mode, uid) {
   html += '<div style="position:relative;width:100%;height:100%;text-align:center;vertical-align:middle">';
 
   html += '<div style="position:absolute;top:8px;left:8px;text-align:left;">';
-  html += '<div id="user-created" class="useredit-metadata" style="display-inline-block;width:400px;"></div>';
-  html += '<div id="user-updated" class="useredit-metadata" style="display-inline-block;width:400px;"></div>';
+  html += '<div id="user-created" class="useredit-metadata" style="display:inline-block;width:400px;"></div>';
+  html += '<div id="user-updated" class="useredit-metadata" style="display:inline-block;width:400px;"></div>';
   html += '</div>';
 
   html += '<div style="position:absolute;top:8px;right:8px;">';
@@ -1345,8 +1342,8 @@ main.openUserInfoEditorWindow = function(mode, uid) {
   html += '</table>';
 
   html += '<div style="margin-top:40px;text-align:center;">';
-  html += '<button id="user-edit-ok-button" onclick="main.saveUserInfo();">OK</button>'
-  html += '<button style="margin-left:8px;" onclick="main.userEditWindow.close();">Cancel</button>'
+  html += '<button id="user-edit-ok-button" onclick="main.saveUserInfo();">OK</button>';
+  html += '<button style="margin-left:8px;" onclick="main.userEditWindow.close();">Cancel</button>';
   html += '</div>';
 
   html += '</div>';
@@ -1365,7 +1362,7 @@ main.openUserInfoEditorWindow = function(mode, uid) {
     hidden: false,
     modal: false,
     title: {
-      text: ((mode == 'new') ? 'New' : 'Edit') +' User',
+      text: ((mode == 'new') ? 'New' : 'Edit') + ' User',
       style: {
         color: main.dialogTitleFgColor,
         background: main.dialogTitleBgColor
@@ -1453,10 +1450,10 @@ main.setUserInfoToEditor = function(info) {
   }
 
   if (uid) {
-    var createdAt = main.getDateTimeString(info.created_at);
+    var createdAt = main.getDateTimeString(info.created_at, main.INSEC);
     var createdBy = info.created_by || '-';
     createdBy = util.escHtml(createdBy);
-    var updatedAt = main.getDateTimeString(info.updated_at);
+    var updatedAt = main.getDateTimeString(info.updated_at, main.INSEC);
     var updatedBy = info.updated_by || '-';
     updatedBy = util.escHtml(updatedBy);
     var created = 'Created: ' + createdAt + '&nbsp;&nbsp;by ' + createdBy;
@@ -1637,7 +1634,7 @@ main.updateUser = function() {
   var pw1 = $el('#pw1').value;
   var pw2 = $el('#pw2').value;
 
-  clnsRes = main.cleanseFullName(full_name);
+  var clnsRes = main.cleanseFullName(full_name);
   if (clnsRes.msg) {
     main.showInfotip(clnsRes.msg, 2000);
     return false;
@@ -1679,7 +1676,7 @@ main.updateUser = function() {
   }
   privileges = clnsRes.val;
 
-  var clnsRes = main.cleansePW(pw1, pw2, 'edit');
+  clnsRes = main.cleansePW(pw1, pw2, 'edit');
   if (clnsRes.msg) {
     main.showInfotip(clnsRes.msg, 2000);
     return false;
@@ -2006,8 +2003,8 @@ main.openGroupInfoEditorWindow = function(mode, gid) {
   html += '</table>';
 
   html += '<div style="margin-top:24px;text-align:center;">';
-  html += '<button id="group-edit-ok-button" onclick="main.saveGroupInfo();">OK</button>'
-  html += '<button style="margin-left:8px;" onclick="main.groupEditWindow.close();">Cancel</button>'
+  html += '<button id="group-edit-ok-button" onclick="main.saveGroupInfo();">OK</button>';
+  html += '<button style="margin-left:8px;" onclick="main.groupEditWindow.close();">Cancel</button>';
   html += '</div>';
 
   html += '</div>';
@@ -2024,7 +2021,7 @@ main.openGroupInfoEditorWindow = function(mode, gid) {
     hidden: false,
     modal: false,
     title: {
-      text: ((mode == 'new') ? 'New' : 'Edit') +' Group',
+      text: ((mode == 'new') ? 'New' : 'Edit') + ' Group',
       style: {
         color: main.dialogTitleFgColor,
         background: main.dialogTitleBgColor

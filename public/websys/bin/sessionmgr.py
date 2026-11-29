@@ -19,28 +19,27 @@ ANONYMOUS_SESSION_PERIOD_SEC = websysconf.ANONYMOUS_SESSION_PERIOD_SEC
 SESSION_TIMEOUT_SEC = websysconf.SESSION_TIMEOUT_SEC
 MAX_SESSIONS_PER_USER = websysconf.MAX_SESSIONS_PER_USER
 MAX_API_TOKENS_PER_USER = websysconf.MAX_API_TOKENS_PER_USER
-ALGOTRITHM = websysconf.ALGOTRITHM
 MIN_FILE_UPDATE_INTERVAL_SEC = 0.25
 
 SESSION_DATA_STRUCT = [
-   {'name': 'sid'},
-   {'name': 'uid'},
-   {'name': 'time', 'type': 'float'},
-   {'name': 'tz'},
-   {'name': 'tzname'},
-   {'name': 'addr'},
-   {'name': 'host'},
-   {'name': 'ua'},
-   {'name': 'lang'},
-   {'name': 'screen'},
-   {'name': 'zoom'},
-   {'name': 'c_time', 'type': 'float'},
-   {'name': 'c_tz'},
-   {'name': 'c_tzname'},
-   {'name': 'c_addr'},
-   {'name': 'c_host'},
-   {'name': 'c_ua'},
-   {'name': 'app_id'}
+    {'name': 'sid'},
+    {'name': 'uid'},
+    {'name': 'time', 'type': 'float'},
+    {'name': 'tz'},
+    {'name': 'tzname'},
+    {'name': 'addr'},
+    {'name': 'host'},
+    {'name': 'ua'},
+    {'name': 'lang'},
+    {'name': 'screen'},
+    {'name': 'zoom'},
+    {'name': 'c_time', 'type': 'float'},
+    {'name': 'c_tz'},
+    {'name': 'c_tzname'},
+    {'name': 'c_addr'},
+    {'name': 'c_host'},
+    {'name': 'c_ua'},
+    {'name': 'app_id'}
 ]
 
 current_session_info = None
@@ -95,7 +94,7 @@ def get_user_sessions(uid):
 #   "c_ua": "Mozilla/5.0"
 # }
 #
-# Returns None id the session does not exist.
+# Returns None if the session does not exist.
 def get_session_info(sid):
     session = None
     user_dirs = util.list_dirs(USER_ROOT_PATH)
@@ -204,7 +203,7 @@ def build_session_info(sid, uid, now, host):
     screen = websys.get_request_param('_screen', '')
     zoom = websys.get_request_param('_zoom', '')
 
-    lang = ln = os.environ.get('HTTP_ACCEPT_LANGUAGE', '')
+    lang = os.environ.get('HTTP_ACCEPT_LANGUAGE', '')
     lang = util.replace(lang, ';q=[^,]+', '')
 
     session_info = {
@@ -277,7 +276,7 @@ def generate_session_id(uid):
     r = util.generate_uuid()
     timestamp = util.get_unixtime_millis()
     input = str(timestamp) + '_' + uid + '_' + r
-    sid = util.hash(input, ALGOTRITHM)
+    sid = util.hash(input, websysconf.HASH_ALGORITHM)
     if is_anonymous:
         sid = 'a_' + sid
     return sid
@@ -295,7 +294,7 @@ def update_last_access_info(uid, sid, app_id, host):
     screen = websys.get_request_param('_screen', None)
     zoom = websys.get_request_param('_zoom', None)
 
-    lang = ln = os.environ.get('HTTP_ACCEPT_LANGUAGE', '')
+    lang = os.environ.get('HTTP_ACCEPT_LANGUAGE', '')
     lang = util.replace(lang, ';q=[^,]+', '')
 
     session = update_session_info_in_session_file(uid, sid, now, addr, host, useragent, tz, tzname, lang, screen, zoom, app_id)

@@ -15,5 +15,6 @@ def main():
     js += 'websys.defaultHttpScramble = ' + default_http_scramble + ';\n'
     js += 'websys.requestScrambleKey = \'' + websysconf.SCRAMBLE_KEY_1 + '\';\n'
     js += 'websys.responseScrambleKey = \'' + websysconf.SCRAMBLE_KEY_2 + '\';\n'
+    js += 'websys.hashAlgorithm = \'' + websysconf.HASH_ALGORITHM + '\';\n'
 
     util.send_response(js, 'text/javascript')

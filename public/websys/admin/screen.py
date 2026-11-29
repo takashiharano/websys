@@ -19,7 +19,6 @@ def build_main_screen(context):
     html = '''<!DOCTYPE html><html><head><meta charset="utf-8">
 <meta name="robots" content="none">
 <meta name="referrer" content="no-referrer">
-<meta name="referrer" content="never">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 '''
     libs_url = ROOT_PATH + websysconf.LIBS_URL_PATH

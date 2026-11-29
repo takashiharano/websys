@@ -39,7 +39,7 @@ def cmd_syslog(context):
 
 #----------------------------------------------------------
 # login
-# ?id=ID&pw=HASH(SHA-256(pw + uid))
+# ?id=ID&pw=HASH(pw + uid)
 #----------------------------------------------------------
 def cmd_login(context):
     id = websys.get_request_param('id')
@@ -214,19 +214,19 @@ def cmd_user(context):
         else:
             user_info = context.get_user_info()
     else:
-      current_uid = context.get_user_id()
-      if current_uid is None:
-          status = 'FORBIDDEN'
-      else:
-          if uid == current_uid:
-              user_info = usermgr.get_user_info(uid, w_memo=w_memo)
-          else:
-              if is_sysadmin:
-                  user_info = usermgr.get_user_info(uid, w_memo=w_memo)
-                  if user_info is None:
-                      status = 'FAILED'
-              else:
-                  status = 'FORBIDDEN'
+        current_uid = context.get_user_id()
+        if current_uid is None:
+            status = 'FORBIDDEN'
+        else:
+            if uid == current_uid:
+                user_info = usermgr.get_user_info(uid, w_memo=w_memo)
+            else:
+                if is_sysadmin:
+                    user_info = usermgr.get_user_info(uid, w_memo=w_memo)
+                    if user_info is None:
+                        status = 'FAILED'
+                else:
+                    status = 'FORBIDDEN'
 
     websys.send_result_json(status, body=user_info)
 
@@ -283,7 +283,7 @@ def cmd_useradd(context):
     if pw is None:
         websys.send_result_json('ERR_PW', body=None)
         return
-    pw_hash = util.hash(pw, websysconf.ALGOTRITHM)
+    pw_hash = util.hash(pw, websysconf.HASH_ALGORITHM)
 
     if full_name is None:
         full_name = uid
@@ -351,7 +351,7 @@ def cmd_usermod(context):
     pw = websys.get_request_param('pw')
     pw_hash = None
     if pw is not None:
-        pw_hash = util.hash(pw, websysconf.ALGOTRITHM)
+        pw_hash = util.hash(pw, websysconf.HASH_ALGORITHM)
 
     is_admin = None
     groups = None
@@ -388,10 +388,10 @@ def cmd_usermod(context):
 
         a_privileges = _get_optional_param_by_list('a_privileges')
         r_privileges = _get_optional_param_by_list('r_privileges')
-        info1 = websys.get_request_param('info1', '')
-        info2 = websys.get_request_param('info2', '')
-        info3 = websys.get_request_param('info3', '')
-        memo = websys.get_request_param('memo', '')
+        info1 = websys.get_request_param('info1')
+        info2 = websys.get_request_param('info2')
+        info3 = websys.get_request_param('info3')
+        memo = websys.get_request_param('memo')
 
         p_flags = websys.get_request_param('flags')
         if p_flags is not None:
@@ -448,7 +448,7 @@ def cmd_passwd(context):
         websys.send_result_json('ERR_PW_BLACKLISTED', body=None)
         return
 
-    pw_hash = util.hash(pw, websysconf.ALGOTRITHM)
+    pw_hash = util.hash(pw, websysconf.HASH_ALGORITHM)
 
     own_uid = context.get_user_id()
     target = 'self' if uid == own_uid else uid
@@ -471,7 +471,7 @@ def cmd_passwd(context):
 
 def is_blacklisted_password(uid, pw_hash):
     for blocked_pw in websysconf.PASSWORD_BLACKLIST:
-        blocked_hash = util.hash(blocked_pw + uid, 'SHA-256')
+        blocked_hash = util.hash(blocked_pw + uid, websysconf.HASH_ALGORITHM)
         if pw_hash == blocked_hash:
             return True
     return False
@@ -626,7 +626,7 @@ def cmd_modgroup(context):
     a_privileges = _get_optional_param_by_list('a_privileges')
     r_privileges = _get_optional_param_by_list('r_privileges')
 
-    desc = websys.get_request_param('desc', '')
+    desc = websys.get_request_param('desc')
 
     user_info = context.get_user_info()
     operator_full_name = user_info['full_name']
@@ -684,7 +684,7 @@ def cmd_hello(context):
             return
 
         if context.has_permission('sysadmin'):
-            msg= 'Hello, ' + q
+            msg = 'Hello, ' + q
         else:
             msg = 'Hi!'
 

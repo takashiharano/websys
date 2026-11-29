@@ -28,7 +28,7 @@ websys.USER_FLAGS = [
 websys.initStatus = 0;
 websys.status = 0;
 websys.isDbgAvailable = false;
-websys.appId = null;
+websys.appid = null;
 websys.basePath = '';
 websys.sessionInfo = null;
 
@@ -43,7 +43,7 @@ websys.logout.cb = function(xhr, res) {
     log.e('ERROR: ' + xhr.status);
     return;
   }
-  var res = util.fromJSON(res);
+  res = util.fromJSON(res);
   var f = websys.logout.usrCb;
   websys.logout.usrCb = null;
   if (f) f(res.status);
@@ -60,7 +60,6 @@ websys.openChangePwDialog = function() {
   html += '<tr>';
   html += '<td style="text-align:right;">Re-type:</td>';
   html += '<td><input type="password" id="websys-pw2" class="websys-dialog"></td>';
-  html += '</tr>';
   html += '</tr>';
   html += '</table>\n';
   html += '<div style="margin-top:8px;">';
@@ -87,7 +86,7 @@ websys.changePw = function() {
   } else if (!/^\S{8,}$/.test(pw1)) {
     m = 'Password must be at least 8 characters.';
   } else if (!uid) {
-    m = 'Not logged in'
+    m = 'Not logged in';
   }
   if (m) {
     websys.showInfotip(m);
@@ -113,7 +112,7 @@ websys._changePw = function(uid, p) {
   websys.http(req);
 };
 websys.changePwCb = function(xhr, res) {
-  var res = util.fromJSON(res);
+  res = util.fromJSON(res);
   if (res.status != 'OK') {
     websys.showInfotip(res.status);
     return;
@@ -133,81 +132,12 @@ websys.closeDialog = function() {
 };
 
 websys.showInfotip = function(m, a2, a3) {
-  util.infotip.show(m, a2, a3)
+  util.infotip.show(m, a2, a3);
 };
 
 //-----------------------------------------------------------------------------
 // commands
 //-----------------------------------------------------------------------------
-/**
- * gencode
- */
-websys.gencode = function(arg, tbl, echo) {
-  var param = {
-    cmd: 'gencode'
-  };
-
-  var code = dbg.getNonOptVals(arg)[0];
-  if (code) {
-    if (code.match(/^[A-Za-z\d_\-.]+$/)) {
-      param['id'] = code;
-    } else {
-      dbg.printUsage(tbl.help);
-      return;
-    }
-  }
-
-  var valid = dbg.getOptVal(arg, 'valid');
-  if (valid != null) {
-    param['validtime'] = valid;
-  }
-
-  var groups = dbg.getOptVal(arg, 'g');
-  if (groups) {
-    try {
-      groups = eval(groups);
-    } catch (e) {
-      log.e(e);
-      return;
-    }
-    param.groups = groups;
-  }
-
-  var privs = dbg.getOptVal(arg, 'privs');
-  if (privs) {
-    try {
-      privs = eval(privs);
-    } catch (e) {
-      log.e(e);
-      return;
-    }
-    param.privileges = privs;
-  }
-
-  var req = {
-    url: websys.basePath + 'websys/api.cgi',
-    method: 'POST',
-    data: param,
-    cb: websys.gencode.cb
-  };
-  websys.http(req);
-};
-websys.gencode.cb = function(xhr, res) {
-  if (xhr.status == 200) {
-    res = util.fromJSON(res);
-    var status = res.status;
-    if (status == 'OK') {
-      var code = res.body;
-      log.res(status);
-      log(code);
-    } else {
-      log.res.err(status);
-    }
-  } else {
-    log.e('ERROR: ' + xhr.status);
-  }
-};
-
 /**
  * hello
  */
@@ -227,7 +157,6 @@ websys.hello = function(arg, tbl, echo) {
   websys.http(req);
 };
 websys.hello.cb = function(xhr, res) {
-  var statusMsg = xhr.status + ' ' + xhr.statusText;
   if (xhr.status == 200) {
     res = util.fromJSON(res);
     if (res.status == 'OK') {
@@ -250,6 +179,8 @@ websys.login = function(arg, tbl, echo) {
   dbg.cmd.saveHistory(false);
   if (uid) {
     if (pw) {
+      websys.status = 0;
+      dbg.cmd.saveHistory(true);
       websys.login.doLogin(uid, pw);
     } else {
       websys.login.inputId(uid);
@@ -268,7 +199,6 @@ websys.login.inputId = function(id) {
   log('PW ?');
 };
 websys.login.inputPw = function(pw) {
-  websys.login.data.pw = pw;
   websys.status = 0;
   dbg.cmd.saveHistory(true);
   var id = websys.login.data.id;
@@ -285,7 +215,7 @@ websys.login.doLogin = function(id, pw) {
     cmd: 'login',
     id: id
   };
-  var hash = websys.getHash('SHA-256', pw, id);
+  var hash = websys.getUserPwHash(id, pw);
   param.pw = hash;
   var req = {
     url: websys.basePath + 'websys/api.cgi',
@@ -296,7 +226,6 @@ websys.login.doLogin = function(id, pw) {
   websys.http(req);
 };
 websys.login.cb = function(xhr, res) {
-  var statusMsg = xhr.status + ' ' + xhr.statusText;
   if (xhr.status == 200) {
     res = util.fromJSON(res);
     var status = res.status;
@@ -380,7 +309,6 @@ websys.syslog = function(arg) {
   websys.http(req);
 };
 websys.syslog.cb = function(xhr, res) {
-  var statusMsg = xhr.status + ' ' + xhr.statusText;
   if (xhr.status == 200) {
     res = util.fromJSON(res);
     var status = res.status;
@@ -391,6 +319,7 @@ websys.syslog.cb = function(xhr, res) {
     }
   } else {
     log.e('ERROR: ' + xhr.status);
+    return;
   }
   if (res.status != 'OK') return;
   var logs = res.body;
@@ -490,7 +419,7 @@ websys.cmdSession = function(arg, tbl, echo) {
     cmd: 'session'
   };
   if (dbg.hasOpt(arg, 'u')) {
-    param.userinfo = 'true'
+    param.userinfo = 'true';
   }
   var req = {
     url: websys.basePath + 'websys/api.cgi',
@@ -506,7 +435,7 @@ websys.cmdSession.cb = function(xhr, res) {
   res = util.fromJSON(res);
   var info = res.body;
   if (info) {
-    var s = '\n' + websys.buildSessinInfo(info, true) + '\n';
+    var s = '\n' + websys.buildSessionInfo(info, true) + '\n';
     log(s);
   }
 };
@@ -519,10 +448,10 @@ websys.cmdSessions = function(arg, tbl, echo) {
     cmd: 'sessions'
   };
   if (dbg.hasOpt(arg, 'a')) {
-    param.all = 'a'
+    param.all = 'a';
   }
   if (dbg.hasOpt(arg, 'A')) {
-    param.all = 'A'
+    param.all = 'A';
   }
   var req = {
     url: websys.basePath + 'websys/api.cgi',
@@ -539,26 +468,25 @@ websys.cmdSessions.cb = function(xhr, res, req) {
   var list = res.body;
   var flgA = (req.data.all == 'A');
   var s = '\n';
+  var info;
   if (list instanceof Array) {
     list = util.sortObjectList(list, 'uid');
     for (var i = 0; i < list.length; i++) {
       info = list[i];
-      s+= '----------------------------------------------------------------------------\n';
-      s += websys.buildSessinInfo(info, flgA) + '\n';
+      s += '----------------------------------------------------------------------------\n';
+      s += websys.buildSessionInfo(info, flgA) + '\n';
     }
   } else {
-    i = 0;
-    for (var sid  in list) {
+    for (var sid in list) {
       info = list[sid];
-      s+= '----------------------------------------------------------------------------\n';
-      s += websys.buildSessinInfo(info, flgA) + '\n';
-      i++;
+      s += '----------------------------------------------------------------------------\n';
+      s += websys.buildSessionInfo(info, flgA) + '\n';
     }
   }
   log(s);
 };
 
-websys.buildSessinInfo = function(info, flgA) {
+websys.buildSessionInfo = function(info, flgA) {
   var DATETIME_FORMAT = '%YYYY-%MM-%DD %HH:%mm:%SS';
   var brwC = util.getBrowserInfo(info['c_ua']);
   var brwL = util.getBrowserInfo(info['ua']);
@@ -604,7 +532,7 @@ websys.getHash = function(algorithm, src, salt) {
  * user password hash
  */
 websys.getUserPwHash = function(uid, pw) {
-  return websys.getHash('SHA-256', pw, uid);
+  return websys.getHash(websys.hashAlgorithm, pw, uid);
 };
 
 /**
@@ -612,12 +540,11 @@ websys.getUserPwHash = function(uid, pw) {
  */
 websys.cmdUser = function(arg, tbl, echo) {
   var uid = dbg.splitCmdLine(arg)[0];
-  var q = (uid ? 'uid=' + uid : null);
   var param = {
     cmd: 'user'
   };
   if (uid) {
-    param.uid = uid
+    param.uid = uid;
   }
   var req = {
     url: websys.basePath + 'websys/api.cgi',
@@ -628,12 +555,9 @@ websys.cmdUser = function(arg, tbl, echo) {
   websys.http(req);
 };
 websys.cmdUser.cb = function(xhr, res) {
-  var statusMsg = xhr.status + ' ' + xhr.statusText;
   if (xhr.status == 200) {
-    var json = res;
-    res = util.fromJSON(json);
+    res = util.fromJSON(res);
     if (res.status == 'OK') {
-      res = util.fromJSON(json);
       log.res('OK');
       if (res.body) {
         log.p(res.body);
@@ -726,7 +650,7 @@ websys.cmdUserAdd = function(arg, tbl, echo) {
     param.email = email;
   }
   if (admin) {
-    param.admin = (admin == 'true' ? 'true' : 'false');
+    param.is_admin = (admin == 'true' ? 'true' : 'false');
   }
   if (groups) {
     try {
@@ -884,7 +808,7 @@ websys.cmdUserMod = function(arg, tbl, echo) {
     param.pw = pw;
   }
   if (admin) {
-    param.admin = (admin == 'true' ? 'true' : 'false');
+    param.is_admin = (admin == 'true' ? 'true' : 'false');
   }
   if (groups) {
     try {
@@ -1268,7 +1192,7 @@ websys.requestUserInfo = function(a1, a2) {
     cmd: 'user'
   };
   if (uid) {
-    param.uid = uid
+    param.uid = uid;
   }
   var req = {
     url: websys.basePath + 'websys/api.cgi',
@@ -1280,7 +1204,6 @@ websys.requestUserInfo = function(a1, a2) {
   websys.http(req);
 };
 websys.requestUserInfo.cb = function(xhr, res, req) {
-  var statusMsg = xhr.status + ' ' + xhr.statusText;
   var userinfo = null;
   if (xhr.status == 200) {
     res = util.fromJSON(res);
@@ -1314,7 +1237,6 @@ websys.getUserSessionInfo = function(cbFn) {
   websys.http(req);
 };
 websys.getUserSessionInfo.cb = function(xhr, res, req) {
-  var statusMsg = xhr.status + ' ' + xhr.statusText;
   if (xhr.status == 200) {
     res = util.fromJSON(res);
     if (res.status == 'OK') {
@@ -1358,12 +1280,12 @@ websys.http = function(req, cb) {
     method: req.method,
     data: data,
     async: true,
-    chache: false,
+    cache: false,
     responseType: 'text',
     scramble: req.scramble == null ? websys.defaultHttpScramble : req.scramble,
     cb: websys.http.onDone,
     req: req
-  }
+  };
   var e = util.xb64.encode;
   if (newReq.scramble && newReq.data) {
     if (newReq.data instanceof Object) {
@@ -1412,7 +1334,7 @@ websys.http.onDone = function(xhr, res, req) {
     if (orgReq.onerror) orgReq.onerror(xhr, res, orgReq);
   }
 };
-websys.httpSessions =0;
+websys.httpSessions = 0;
 
 websys.onHttpOn = function() {
   if (websys.isDbgAvailable) {
@@ -1468,7 +1390,6 @@ websys.getClientInfo = function() {
 
 //-----------------------------------------------------------------------------
 websys.onResponseReceived = function(xhr, res, echo) {
-  var statusMsg = xhr.status + ' ' + xhr.statusText;
   var status = '';
   if (xhr.status == 200) {
     var json = res;
@@ -1640,6 +1561,7 @@ websys.onDbgUnavailable = function() {
   websys.log.i = f;
   websys.log.w = f;
   websys.log.e = f;
+  websys.log.f = f;
 };
 
 /**
@@ -1701,12 +1623,12 @@ websys.CMD_TBL = [
   {cmd: 'passwd', fn: websys.cmdPasswd, desc: 'Change user\'s password', help: 'passwd [-u UID] [-p PW]'},
   {cmd: 'session', fn: websys.cmdSession, desc: 'Show current session info'},
   {cmd: 'sessions', fn: websys.cmdSessions, desc: 'Show session list'},
-  {cmd: 'syslog', fn: websys.syslog, desc: 'Show sysyem log'},
+  {cmd: 'syslog', fn: websys.syslog, desc: 'Show system log'},
   {cmd: 'unlockuser', fn: websys.unlockuser, desc: 'Unlock user login', help: 'unlockuser uid'},
   {cmd: 'user', fn: websys.cmdUser, desc: 'Show user info', help: 'user [uid]'},
-  {cmd: 'useradd', fn: websys.cmdUserAdd, desc: 'Add a user', help: 'useradd -u UID -p PW [-n "NAME"] [-nname "NATIVE_NAME"] [-kana "KANA_NAME"] [-aname "LOCALIZED_NAME"] [-admin true|false] [-g "GROUP1 GROUP2"] [-privs "PRIVILEGE1 PRIVILEGE2"] [-flags FLAGS]'},
+  {cmd: 'useradd', fn: websys.cmdUserAdd, desc: 'Add a user', help: 'useradd -u UID -p PW [-n "NAME"] [-nname "NATIVE_NAME"] [-kana "KANA_NAME"] [-lname "LOCALIZED_NAME"] [-admin true|false] [-g "GROUP1 GROUP2"] [-privs "PRIVILEGE1 PRIVILEGE2"] [-flags FLAGS]'},
   {cmd: 'userdel', fn: websys.userdel, desc: 'Delete a user', help: 'userdel uid'},
-  {cmd: 'usermod', fn: websys.cmdUserMod, desc: 'Mod a user', help: 'usermod -u UID [-p PW] [-n "NAME"] [-nname "NATIVE_NAME"] [-kana "KANA_NAME"] [-aname "LOCALIZED_NAME"] [-admin true|false] [-g "GROUP1 GROUP2"] [-aG "GROUP"] [-rG "GROUP"] [-privs "PRIVILEGE1 PRIVILEGE2"] [-aPriv "PRIVILEGE"] [-rPriv "PRIVILEGE"] [-flags FLAGS]'},
+  {cmd: 'usermod', fn: websys.cmdUserMod, desc: 'Mod a user', help: 'usermod -u UID [-p PW] [-n "NAME"] [-nname "NATIVE_NAME"] [-kana "KANA_NAME"] [-lname "LOCALIZED_NAME"] [-admin true|false] [-g "GROUP1 GROUP2"] [-aG "GROUP"] [-rG "GROUP"] [-privs "PRIVILEGE1 PRIVILEGE2"] [-aPriv "PRIVILEGE"] [-rPriv "PRIVILEGE"] [-flags FLAGS]'},
   {cmd: 'users', fn: websys.cmdUsers, desc: 'Show all user info'},
   {cmd: 'whoami', fn: websys.cmdWhoAmI, desc: 'Print effective userid'}
 ];

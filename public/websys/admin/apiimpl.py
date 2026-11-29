@@ -22,7 +22,7 @@ DATA_DIR = util.get_relative_path(__file__, '../../../private/websys/')
 GROUPS_DATA_FILE_PATH = DATA_DIR + 'groups.json'
 
 #------------------------------------------------------------------------------
-# Returns None if the value not found
+# Returns None if the value is not found.
 def get_request_param(key, default=None):
     return websys.get_request_param(key, default=default)
 
@@ -89,10 +89,10 @@ def get_timeline_logs_by_session(sessions, target_offset):
 
     # {
     #   sid: [
-    #     time,
-    #     time
+    #     {'time': time, 'info': info},
+    #     {'time': time, 'info': info},
     #     ...
-    #   ].
+    #   ],
     #   ...
     # }
     timeline_logs_by_session = {}
@@ -125,7 +125,7 @@ def get_timeline_logs_by_session(sessions, target_offset):
 #   "addr": "::1",
 #   "host": "hostname",
 #   "ua": "Mozilla/5.0",
-#   "user_full_name": "John Doe"
+#   "user_full_name": "John Doe",
 #   "c_time": 1234567890.123456,
 #   "c_tz": "+0900",
 #   "c_addr": "::1",
@@ -138,22 +138,15 @@ def get_sorted_session_list():
     sessions = sessionmgr.get_all_sessions_info()
     users = usermgr.get_all_user_info()
 
-    last_access_time_list = []
+    new_list = []
     for sid in sessions:
         session = sessions[sid]
-        last_access_time_list.append(session['time'])
+        uid = session['uid']
+        user_full_name = _get_user_full_name(users, uid)
+        session['user_full_name'] = user_full_name
+        new_list.append(session)
 
-    last_access_time_list.sort(reverse=True)
-    new_list = []
-    for i in range(len(last_access_time_list)):
-        time = last_access_time_list[i]
-        for sid in sessions:
-            session = sessions[sid]
-            if session['time'] == time:
-                uid = session['uid']
-                user_full_name = _get_user_full_name(users, uid)
-                session['user_full_name'] = user_full_name
-                new_list.append(session)
+    new_list.sort(key=lambda session: session['time'], reverse=True)
 
     return new_list
 
@@ -173,8 +166,6 @@ def proc_get_group_list(context):
 
 #------------------------------------------------------------------------------
 def proc_api(context, act):
-    status = 'OK'
-    result = None
     func_name = 'proc_' + act
     g = globals()
     if func_name in g:

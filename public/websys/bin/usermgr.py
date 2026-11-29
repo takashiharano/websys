@@ -89,7 +89,7 @@ def get_user_dir_path(uid):
     return os.path.join(USER_ROOT_PATH, uid)
 
 # get user info
-# return None is not exist
+# Returns None if the user does not exist.
 def get_user_info(uid, w_memo=False):
     user = None
 
@@ -158,7 +158,7 @@ def count_sessions_per_user():
     return user_sessions
 
 # Create a user
-# pw_hash: SHA-256(SHA-256(pw + uid))
+# pw_hash: HASH(HASH(pw + uid))
 @common.synchronized
 def add_user(uid, pw_hash, full_name=None, native_name=None, kana_name=None, localized_name=None, email=None, is_admin=False, groups='', privileges='', info1='', info2='', info3='', flags=None, memo=None, operator_full_name=''):
     if not is_valid_uid(uid):
@@ -415,9 +415,9 @@ def is_expired(user_info, now):
     return False
 
 def has_user_flag(user_info, flg):
-    flags =  0
+    flags = 0
     if 'flags' in user_info:
-        flags =  user_info['flags']
+        flags = user_info['flags']
         if util.typename(flags) == 'str':
             flags = parse_int(flags)
     if flags & flg:

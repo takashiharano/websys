@@ -310,7 +310,7 @@ def _on_access(context, sid, host):
             session_info = sessionmgr.create_new_session_info(uid, now, host)
             ts = now_ms
         else:
-            # Sesion already exists
+            # Session already exists
             session_info = sessionmgr.build_session_info(sid, uid, now, host)
 
         context.set_timestamp(ts)

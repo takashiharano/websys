@@ -109,7 +109,6 @@ input:-webkit-autofill {
 var auth = {};
 auth.originUrl = ${%srcurl%};
 auth.led = null;
-auth.elCode = null;
 auth.retryNum = 0;
 auth.locking = false;
 auth.uid = null;
@@ -143,7 +142,7 @@ auth.login = function() {
 };
 auth.doLogin = function(id, pw) {
   auth.retryNum++;
-  var hash = websys.getHash('SHA-256', pw, id);
+  var hash = websys.getUserPwHash(id, pw);
   var param = {
     cmd: 'login',
     id: id,
@@ -158,7 +157,6 @@ auth.doLogin = function(id, pw) {
   websys.http(req);
 };
 auth.loginCb = function(xhr, res) {
-  var statusMsg = xhr.status + ' ' + xhr.statusText;
   if (xhr.status == 200) {
     res = util.fromJSON(res);
     var status = res.status;
@@ -178,7 +176,6 @@ auth.loginCb = function(xhr, res) {
     setTimeout(auth.clearInfo, 1500);
   }
 };
-auth.sid = null;
 auth.onLoginOK = function(sid) {
   auth.sid = sid;
   auth.led.on('#0f0');
@@ -206,7 +203,7 @@ auth.textseq = function(el, msg, cursor, oncomplete) {
     cursor: cursor,
     oncomplete: oncomplete
   };
-  $el('#message').textseq(msg, opt);
+  el.textseq(msg, opt);
 };
 
 auth.showInfo = function(m, s) {
@@ -280,8 +277,8 @@ auth.changeToPwChangeScreen = function(uid, sid) {
   var m = 'Enter your new password';
   auth.textseq($el('#message'), m, 2, auth.onTextSeqCompleted);
   auth.led.on('#ff0');
-  $el('#top-message').innerHTML = 'Change password&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;'
-  $el('#enter-button').innerText = 'SUBMIT'
+  $el('#top-message').innerHTML = 'Change password&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;';
+  $el('#enter-button').innerText = 'SUBMIT';
   auth.disableOpenBtn();
   $el('#pw1').focus();
 };
@@ -293,7 +290,7 @@ auth.changePw = function() {
   if (auth.checkPw(pw1, pw2)) {
     return;
   }
-  var hash = websys.getHash('SHA-256', pw1, id);
+  var hash = websys.getUserPwHash(id, pw1);
   var param = {
     cmd: 'passwd',
     uid: id,
@@ -313,7 +310,7 @@ auth.checkPw = function(pw1, pw2) {
   var m;
   if (pw1 != pw2) {
     m = 'Password mismatched';
-  } else if (!/^\S{8,}$/.test(pw1)) {
+  } else if (!/^\\S{8,}$/.test(pw1)) {
     m = 'Password must be at least 8 characters.';
   }
   if (m) {
@@ -324,7 +321,6 @@ auth.checkPw = function(pw1, pw2) {
 };
 
 auth.changePwCb = function(xhr, res) {
-  var statusMsg = xhr.status + ' ' + xhr.statusText;
   if (xhr.status == 200) {
     res = util.fromJSON(res);
     var status = res.status;
@@ -374,7 +370,7 @@ auth.onEnterKey = function(e) {
   }
 };
 
-auth.regieterInputEventHandler = function(el) {
+auth.registerInputEventHandler = function(el) {
   el.addEventListener('keydown', auth.onInput);
   el.addEventListener('keyup', auth.onInput);
   el.addEventListener('input', auth.onInput);
@@ -389,10 +385,10 @@ onLoad = function() {
   };
   auth.led = new util.Led('#led', opt);
 
-  auth.regieterInputEventHandler($el('#id'));
-  auth.regieterInputEventHandler($el('#pw'));
-  auth.regieterInputEventHandler($el('#pw1'));
-  auth.regieterInputEventHandler($el('#pw2'));
+  auth.registerInputEventHandler($el('#id'));
+  auth.registerInputEventHandler($el('#pw'));
+  auth.registerInputEventHandler($el('#pw1'));
+  auth.registerInputEventHandler($el('#pw2'));
 
   $el('#id').focus();
   $el('#enter-button').disabled = true;
@@ -410,19 +406,19 @@ window.addEventListener('load', onLoad, true);
 '''
     if SCREEN_TYPE == 0:
         html += '''
-    <div style="margin-top:20px;">
-      <input type="password" id="id">
-      <span id="pw"></span>
-    </div>
+      <div style="margin-top:20px;">
+        <input type="password" id="id">
+        <span id="pw"></span>
+      </div>
 '''
     else:
         html += '''
-    <div style="margin-top:20px;">
-      <input type="text" id="id" placeholder="ID" spellcheck="false">
-    </div>
-    <div style="margin-top:10px;">
-      <input type="password" id="pw" placeholder="Password"><br>
-    </div>
+      <div style="margin-top:20px;">
+        <input type="text" id="id" placeholder="ID" spellcheck="false">
+      </div>
+      <div style="margin-top:10px;">
+        <input type="password" id="pw" placeholder="Password"><br>
+      </div>
 '''
 
     html += '''
@@ -445,6 +441,7 @@ window.addEventListener('load', onLoad, true);
     </div>
   </div>
 </div>
+</body>
 </html>
 '''
     return html

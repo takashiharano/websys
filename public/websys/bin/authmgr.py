@@ -14,12 +14,10 @@ import logger
 import sessionmgr
 import usermgr
 
-ALGOTRITHM = websysconf.ALGOTRITHM
-
 #----------------------------------------------------------
 # login
 #  uid
-#  pw_hash: SHA-256(pw + uid)
+#  pw_hash: HASH(pw + uid)
 #----------------------------------------------------------
 def login(uid, pw_hash, api_login=False):
     host = websys.get_host_name()
@@ -111,7 +109,7 @@ def authenticate(uid, pw_hash):
             break
 
         user_pw_hash = usermgr.get_user_password_hash(uid)
-        pw_hash2 = util.hash(pw_hash, ALGOTRITHM)
+        pw_hash2 = util.hash(pw_hash, websysconf.HASH_ALGORITHM)
         if pw_hash2 != user_pw_hash:
             user_status_info['login_failed_count'] += 1
             user_status_info['login_failed_time'] = now

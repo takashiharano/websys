@@ -53,7 +53,7 @@ def is_valid_gid(gid):
 # }
 
 # get group info
-# return None is not exist
+# Returns None if the group does not exist.
 def get_group_info(gid):
     groups = get_all_group_info()
     group = None
