@@ -3,5 +3,5 @@
 
 # Copyright 2020 Takashi Harano
 
-import apiimpl
-apiimpl.main()
+import api_impl
+api_impl.main()

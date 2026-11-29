@@ -1,10 +1,10 @@
 #!python
 #!/usr/bin/python3
 
-import authimpl
+import index_impl
 
 def main():
-    authimpl.main()
+    index_impl.main()
 
 if __name__ == '__main__':
     main()
