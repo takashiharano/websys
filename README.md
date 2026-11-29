@@ -8,6 +8,7 @@ Designed for personal projects and small to medium-sized groups, it emphasizes s
 
 - User login, logout, and password changes
 - Session management, expiration, and session listing
+- Bearer token authentication for API clients
 - User account management, including profile information and account status
 - Groups and individual privileges for application-level access control
 - Browser-based administration of users, groups, and sessions
@@ -55,7 +56,7 @@ server/
    +- auth/ [755]
    |  |
    |  +- index.cgi [755]
-   |  +- screen.py [644]
+   |  +- authimpl.py [644]
    |
    +- libs/ [755]
    |  |
@@ -87,12 +88,13 @@ server/
       +- websys.js [644]
       +- websys.py [644]
       +- websysconf.py [644]
+      +- websysenv.py [644]
 
 ```
 Numbers in brackets indicate file permissions (octal notation). Appropriate permissions may vary depending on the server environment.
 
 - `private/websys/` stores user data, passwords, sessions, and logs outside the web document root.
-- `auth/` provides the login and password-change screens.
+- `auth/` provides the login and password-change screens and the API login endpoint.
 - `libs/` contains separately supplied shared libraries.
 - `websys/` contains the authentication and authorization API, client-side integration code, and configuration.
 - `websys/admin/` provides the browser-based administration interface.
@@ -105,8 +107,9 @@ Place the contents of the repository's `public/` directory under the web documen
 1. Copy `public/auth/` and `public/websys/` to the web document root.
 2. Install the required shared libraries in `public/libs/`, or configure `LIBS_DIR` for a different location.
 3. Configure the web server to execute `.cgi` files with Python 3, and set their executable permissions as needed.
-4. Edit `CSRF_ALLOWED_ORIGIN` in `public/websys/websysconf.py` to match your site's origin. Other settings can generally be left at their defaults.
+4. Edit `CSRF_ALLOWED_ORIGIN` in `public/websys/websysenv.py` to match your site's origin. Other settings can generally be left at their defaults.
 5. Copy the repository's `private/` directory alongside the web document root, and ensure the CGI process has the necessary permissions to create, modify, and delete files under `private/websys/`.
+6. To use Bearer token authentication, configure the web server to pass the `Authorization` header to CGI scripts as `HTTP_AUTHORIZATION` (for example, `CGIPassAuth On` in Apache).
 
 The default relative paths assume the layout shown above. No database server, package manager, or build process is required.
 
@@ -128,20 +131,22 @@ This is a temporary bootstrap account and must be deleted once a separate admini
 
 ## Configuration
 
-Settings are defined in `public/websys/websysconf.py`. They include:
+General settings are defined in `public/websys/websysconf.py`, while environment-specific settings are defined in `public/websys/websysenv.py`. They include:
 
 | Setting | Purpose |
 | --- | --- |
+| `CSRF_ALLOWED_ORIGIN` | Allowed origin for non-safe requests using cookie-based authentication (`websysenv.py`) |
 | `LIBS_DIR` | Shared libraries directory relative to `public/` |
 | `LIBS_PATH` | Path to the shared Python libraries directory |
 | `LIBS_URL_PATH` | URL path to the shared JavaScript libraries |
-| `CSRF_ALLOWED_ORIGIN` | Allowed origin for API requests |
 | `SCRAMBLE_KEY_1` | XB64 key for HTTP requests (browser to server) |
 | `SCRAMBLE_KEY_2` | XB64 key for HTTP responses (server to browser) |
 | `SCRAMBLE_KEY_3` | XB64 key for text-file viewing |
 | `DATA_DIR` | Directory used for persistent data |
-| `SESSION_TIMEOUT_SEC` | Session timeout |
-| `MAX_SESSIONS_PER_USER` | Maximum sessions per account |
+| `SESSION_TIMEOUT_SEC` | Browser session inactivity timeout |
+| `API_TOKEN_VALIDITY_SEC` | API token validity period from issuance (default: 1 day) |
+| `MAX_SESSIONS_PER_USER` | Maximum browser sessions per account (default: 5) |
+| `MAX_API_TOKENS_PER_USER` | Maximum API tokens per account (default: 10) |
 | `LOGIN_FAILURE_MAX` | Number of failed login attempts before locking |
 | `LOGIN_LOCK_PERIOD_SEC` | Login lock duration |
 | `ANONYMOUS_SESSION_PERIOD_SEC` | Lifetime of anonymous sessions |
@@ -159,14 +164,14 @@ After deployment, the main endpoints are:
 
 | Path | Purpose |
 | --- | --- |
-| `/auth/` | Login and password-change interface |
+| `/auth/` | Login and password-change interface, and API token issuance |
 | `/websys/admin/` | Administration interface |
 | `/websys/api.cgi` | Authentication and management API |
 | `/websys/js.cgi` | JavaScript interface with configuration applied |
 
-### Using the API in a Python CGI application
+### Using cookie-based authentication in a Python CGI application
 
-An application can obtain a request context and check authentication and permissions through `websys.py`:
+An application can obtain a request context and check authorization and permissions through `websys.py`:
 
 ```python
 import websys
@@ -174,7 +179,7 @@ import websys
 def main():
     context = websys.on_access()
 
-    if not context.is_authenticated():
+    if not context.is_authorized():
         websys.redirect_auth_screen('../')
         return
 
@@ -198,6 +203,122 @@ websys.init('<app-id>', '/');
 ```
 
 To use password-changing functions through the JavaScript interface, also load /libs/sha.js.
+
+## Bearer authentication
+
+API clients can authenticate using Bearer tokens instead of browser session cookies. This allows command-line tools, scripts, and other applications to access authenticated resources without using the browser-based login interface.
+
+### Obtaining an access token
+
+Send an HTTP POST request to `/auth/` with the username and password in JSON format.
+
+```sh
+curl -X POST 'https://SERVER/auth/' \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"USERNAME","password":"PASSWORD"}'
+```
+
+The password is supplied as-is, without client-side hashing. Use HTTPS to protect credentials and access tokens in transit.
+
+On success (HTTP 200), the server returns a JSON response:
+
+```json
+{
+  "access_token": "<access-token>",
+  "token_type": "Bearer",
+  "expires_in": 86400
+}
+```
+
+The `expires_in` value indicates the token validity period in seconds, as configured by `API_TOKEN_VALIDITY_SEC`.
+
+On failure, the server returns a JSON object containing an `error` field.
+
+| HTTP status | Error |
+| --- | --- |
+| 400 | `INVALID_REQUEST` |
+| 403 | `FAILED`, `DISABLED`, `EXPIRED`, `LOCKED`, `NEED_PWD_CHG` |
+| 405 | `METHOD_NOT_ALLOWED` |
+| 415 | `UNSUPPORTED_MEDIA_TYPE` |
+| 500 | `INTERNAL_SERVER_ERROR` |
+| 503 | `SYSTEM_BUSY` |
+
+Users who are required to change their password must complete the password change before obtaining an access token.
+
+### Making authenticated requests
+
+Include the access token in the `Authorization` header of each request:
+
+```http
+Authorization: Bearer <access-token>
+```
+
+For example, to check authentication:
+
+```sh
+curl 'https://SERVER/websys/api.cgi?cmd=auth' \
+  -H 'Authorization: Bearer <access-token>'
+```
+
+To retrieve the authenticated user's information:
+
+```sh
+curl 'https://SERVER/websys/api.cgi?cmd=user' \
+  -H 'Authorization: Bearer <access-token>'
+```
+
+Bearer-authenticated requests use ordinary request parameters and responses without XB64 scrambling. Session cookies are not required, and the cookie-based origin check does not apply.
+
+The `Authorization` header takes precedence over session cookies. Browser session IDs and API tokens are not interchangeable.
+
+### Token lifetime and management
+
+- Access tokens are valid for a fixed period from issuance (default: 24 hours).
+- Subsequent requests do not extend the token's expiration time.
+- Multiple access tokens can be issued for the same user.
+- The maximum number of API tokens per user is controlled by `MAX_API_TOKENS_PER_USER` (default: 10), independently of browser sessions.
+- When the limit is exceeded, the least recently accessed tokens are removed.
+- API tokens can be viewed and revoked through the existing session management interface.
+- When a token expires or is revoked, obtain a new token by authenticating again.
+
+Access tokens are server-managed session credentials stored alongside browser sessions. They must be treated as opaque values by clients. They are not self-contained JWTs and are validated against server-side session data.
+
+### Revoking an access token
+
+To revoke the token currently in use, call the logout API:
+
+```sh
+curl 'https://SERVER/websys/api.cgi' \
+  -H 'Authorization: Bearer <access-token>' \
+  -d 'cmd=logout'
+```
+
+The token is removed from the server-side session store and can no longer be used for authentication.
+
+### Using Bearer authentication in a Python CGI application
+
+The same `websys.on_access()` function and request context used for browser sessions also support Bearer authentication.
+
+```python
+import websys
+
+def main():
+    context = websys.on_access()
+
+    if not context.is_authorized():
+        websys.send_response('UNAUTHORIZED', 'text/plain', status=401)
+        return
+
+    if not context.has_permission('<privilege-name>'):
+        websys.send_response('FORBIDDEN', 'text/plain', status=403)
+        return
+
+    websys.send_response('Hello', 'text/plain')
+```
+
+Authentication and permission checks work in the same way for both browser sessions and API tokens. Applications can use `context.get_auth_type()` to distinguish between the two authentication methods (`cookie` or `bearer`).
+
+For API clients, return an appropriate HTTP error response instead of redirecting to the browser-based login screen.
 
 ## License
 
