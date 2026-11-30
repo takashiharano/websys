@@ -7,12 +7,10 @@ import sys
 
 ROOT_DIR = '../'
 
-sys.path.append(os.path.join(os.path.dirname(__file__), ROOT_DIR + 'libs'))
-import util
-
 sys.path.append(os.path.join(os.path.dirname(__file__), ROOT_DIR + 'websys'))
 import websysconf
 import websys
+import util
 
 #------------------------------------------------------------------------------
 def proc_login():

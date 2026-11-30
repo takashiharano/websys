@@ -7,11 +7,10 @@ import sys
 
 ROOT_DIR = '../'
 
-sys.path.append(os.path.join(os.path.dirname(__file__), ROOT_DIR + 'libs'))
-import util
-
 sys.path.append(os.path.join(os.path.dirname(__file__), ROOT_DIR + 'websys'))
+import websysconf
 import websys
+import util
 
 SCREEN_TYPE = 1
 
@@ -25,9 +24,11 @@ def build_html():
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="referrer" content="never">
-<script src="../libs/sha.js"></script>
-<script src="../libs/util.js"></script>
-<script src="../websys/js.cgi"></script>
+'''
+    libs_url = ROOT_DIR + websysconf.LIBS_URL_PATH
+    html += '<script src="' + libs_url + 'sha.js"></script>\n'
+    html += '<script src="' + libs_url + 'util.js"></script>\n'
+    html += '''<script src="../websys/js.cgi"></script>
 <title>Login</title>
 <style>
 body {
