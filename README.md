@@ -56,7 +56,9 @@ server/
    +- auth/ [755]
    |  |
    |  +- index.cgi [755]
-   |  +- authimpl.py [644]
+   |  +- index_impl.py [644]
+   |  +- token.cgi [755]
+   |  +- token_impl.py [644]
    |
    +- libs/ [755]
    |  |
@@ -68,7 +70,7 @@ server/
       +- admin/ [755]
       |  |
       |  +- api.cgi [755]
-      |  +- apiimpl.py [644]
+      |  +- api_impl.py [644]
       |  +- index.cgi [755]
       |  +- js.py [644]
       |  +- screen.py [644]
@@ -80,7 +82,7 @@ server/
       |  +- *.py [644]
       |
       +- api.cgi [755]
-      +- apiimpl.py [644]
+      +- api_impl.py [644]
       +- index.cgi [755]
       +- index_impl.py [644]
       +- js.cgi [755]
@@ -94,7 +96,7 @@ server/
 Numbers in brackets indicate file permissions (octal notation). Appropriate permissions may vary depending on the server environment.
 
 - `private/websys/` stores user data, passwords, sessions, and logs outside the web document root.
-- `auth/` provides the login and password-change screens and the API login endpoint.
+- `auth/` provides the login and password-change screens and the token endpoint for API clients.
 - `libs/` contains separately supplied shared libraries.
 - `websys/` contains the authentication and authorization API, client-side integration code, and configuration.
 - `websys/admin/` provides the browser-based administration interface.
@@ -135,7 +137,7 @@ General settings are defined in `public/websys/websysconf.py`, while environment
 
 | Setting | Purpose |
 | --- | --- |
-| `CSRF_ALLOWED_ORIGIN` | Allowed origin for non-safe requests using cookie-based authentication (`websysenv.py`) |
+| `CSRF_ALLOWED_ORIGIN` | Allowed origin for non-safe requests without an `Authorization` header (`websysenv.py`) |
 | `LIBS_DIR` | Shared libraries directory relative to `public/` |
 | `LIBS_PATH` | Path to the shared Python libraries directory |
 | `LIBS_URL_PATH` | URL path to the shared JavaScript libraries |
@@ -164,7 +166,8 @@ After deployment, the main endpoints are:
 
 | Path | Purpose |
 | --- | --- |
-| `/auth/` | Login and password-change interface, and API token issuance |
+| `/auth/` | Login and password-change interface |
+| `/auth/token.cgi` | API token issuance (POST) |
 | `/websys/admin/` | Administration interface |
 | `/websys/api.cgi` | Authentication and management API |
 | `/websys/js.cgi` | JavaScript interface with configuration applied |
@@ -210,12 +213,13 @@ API clients can authenticate using Bearer tokens instead of browser session cook
 
 ### Obtaining an access token
 
-Send an HTTP POST request to `/auth/` with the username and password in JSON format.
+Send an HTTP POST request to `/auth/token.cgi` with the username and password as URL-encoded form parameters (`application/x-www-form-urlencoded`).
 
 ```sh
-curl -X POST 'https://SERVER/auth/' \
-  -H 'Content-Type: application/json' \
-  -d '{"username":"USERNAME","password":"PASSWORD"}'
+curl -X POST 'https://SERVER/auth/token.cgi' \
+  -H 'Content-Type: application/x-www-form-urlencoded' \
+  --data-urlencode 'username=USERNAME' \
+  --data-urlencode 'password=PASSWORD'
 ```
 
 The password is supplied as-is, without client-side hashing. Use HTTPS to protect credentials and access tokens in transit.
@@ -242,6 +246,8 @@ On failure, the server returns a JSON object containing an `error` field.
 | 415 | `UNSUPPORTED_MEDIA_TYPE` |
 | 500 | `INTERNAL_SERVER_ERROR` |
 | 503 | `SYSTEM_BUSY` |
+
+Only POST is supported. Other HTTP methods return HTTP 405 with the `Allow: POST` header.
 
 Users who are required to change their password must complete the password change before obtaining an access token.
 
