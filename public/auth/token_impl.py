@@ -36,16 +36,16 @@ def proc_login():
 #------------------------------------------------------------------------------
 def send_result_response(login_result):
     status_map = {
-        'OK': 200,
-        'INVALID_REQUEST': 400,
-        'FAILED': 403,
-        'EXPIRED': 403,
-        'DISABLED': 403,
-        'LOCKED': 403,
-        'NEED_PWD_CHG': 403,
-        'METHOD_NOT_ALLOWED': 405,
-        'UNSUPPORTED_MEDIA_TYPE': 415,
-        'SYSTEM_BUSY': 503
+        'OK': {'http_status': 200, 'error': None},
+        'INVALID_REQUEST': {'http_status': 400, 'error': 'invalid_request'},
+        'FAILED': {'http_status': 400, 'error': 'invalid_grant'},
+        'EXPIRED': {'http_status': 400, 'error': 'invalid_grant'},
+        'DISABLED': {'http_status': 400, 'error': 'invalid_grant'},
+        'LOCKED': {'http_status': 400, 'error': 'invalid_grant'},
+        'NEED_PWD_CHG': {'http_status': 400, 'error': 'invalid_grant'},
+        'METHOD_NOT_ALLOWED': {'http_status': 405, 'error': 'method_not_allowed'},
+        'UNSUPPORTED_MEDIA_TYPE': {'http_status': 415, 'error': 'unsupported_media_type'},
+        'SYSTEM_BUSY': {'http_status': 503, 'error': 'system_busy'}
     }
 
     headers = [
@@ -54,19 +54,19 @@ def send_result_response(login_result):
     ]
 
     status = login_result['status']
-    http_status = status_map.get(status, 500)
+    default_status = {'http_status': 500, 'error': 'internal_server_error'}
+    response_status = status_map.get(status, default_status)
+    http_status = response_status['http_status']
+    error = response_status['error']
 
     if http_status == 405:
         headers.append({'Allow': 'POST'})
 
-    result = build_api_login_result(login_result, http_status)
-
+    result = build_api_login_result(login_result, error)
     util.send_response(result, 'application/json', headers=headers, status=http_status)
 
-def build_api_login_result(login_result, http_status):
-    status = login_result['status']
-
-    if status == 'OK':
+def build_api_login_result(login_result, error):
+    if error is None:
         access_token = login_result['access_token']
         expires_in = websysconf.API_TOKEN_VALIDITY_SEC
         result = {
@@ -75,10 +75,7 @@ def build_api_login_result(login_result, http_status):
             'expires_in': expires_in
         }
     else:
-        error_status = status
-        if http_status == 500:
-            error_status = 'INTERNAL_SERVER_ERROR'
-        result = {'error': error_status}
+        result = {'error': error}
 
     return result
 

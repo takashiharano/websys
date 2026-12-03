@@ -14,11 +14,11 @@ import logger
 import sessionmgr
 import usermgr
 
-#----------------------------------------------------------
+#------------------------------------------------------------------------------
 # login
 #  uid
 #  pw_hash: HASH(pw + uid)
-#----------------------------------------------------------
+#------------------------------------------------------------------------------
 def login(uid, pw_hash, api_login=False):
     host = websys.get_host_name()
     if websys.synchronize_start():
@@ -125,10 +125,10 @@ def authenticate(uid, pw_hash):
     }
     return result
 
-#----------------------------------------------------------
+#------------------------------------------------------------------------------
 # logout
 # return cleared session info
-#----------------------------------------------------------
+#------------------------------------------------------------------------------
 def logout(sid, renew=False):
     session = None
     if websys.synchronize_start():
@@ -138,9 +138,23 @@ def logout(sid, renew=False):
             websys.synchronize_end()
     return session
 
-#----------------------------------------------------------
+#------------------------------------------------------------------------------
+def revoke(token):
+    if sessionmgr.is_ui_session(token):
+        return
+
+    if not websys.synchronize_start():
+        raise Exception('SYSTEM_BUSY')
+
+    try:
+        sessionmgr.clear_session(token)
+    finally:
+        websys.synchronize_end()
+
+
+#------------------------------------------------------------------------------
 # verify_session
-#----------------------------------------------------------
+#------------------------------------------------------------------------------
 def verify_session(session_info, user_info):
     status = _verify_session(session_info=session_info, user_info=user_info)
     return status == 'OK'
@@ -159,9 +173,9 @@ def _verify_session(session_info, user_info):
 
     return status
 
-#----------------------------------------------------------
+#------------------------------------------------------------------------------
 # Write Login Log
-#----------------------------------------------------------
+#------------------------------------------------------------------------------
 def write_login_log(status, uid, host, session_info=None):
     sid = ''
     if session_info is not None:

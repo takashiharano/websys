@@ -57,6 +57,8 @@ server/
    |  |
    |  +- index.cgi [755]
    |  +- index_impl.py [644]
+   |  +- revoke.cgi [755]
+   |  +- revoke_impl.py [644]
    |  +- token.cgi [755]
    |  +- token_impl.py [644]
    |
@@ -96,7 +98,7 @@ server/
 Numbers in brackets indicate file permissions (octal notation). Appropriate permissions may vary depending on the server environment.
 
 - `private/websys/` stores user data, passwords, sessions, and logs outside the web document root.
-- `auth/` provides the login and password-change screens and the token endpoint for API clients.
+- `auth/` provides the login and password-change screens and the token issuance and revocation endpoints for API clients.
 - `libs/` contains separately supplied shared libraries.
 - `websys/` contains the authentication and authorization API, client-side integration code, and configuration.
 - `websys/admin/` provides the browser-based administration interface.
@@ -168,6 +170,7 @@ After deployment, the main endpoints are:
 | --- | --- |
 | `/auth/` | Login and password-change interface |
 | `/auth/token.cgi` | API token issuance (POST) |
+| `/auth/revoke.cgi` | API token revocation (POST) |
 | `/websys/admin/` | Administration interface |
 | `/websys/api.cgi` | Authentication and management API |
 | `/websys/js.cgi` | JavaScript interface with configuration applied |
@@ -240,12 +243,14 @@ On failure, the server returns a JSON object containing an `error` field.
 
 | HTTP status | Error |
 | --- | --- |
-| 400 | `INVALID_REQUEST` |
-| 403 | `FAILED`, `DISABLED`, `EXPIRED`, `LOCKED`, `NEED_PWD_CHG` |
-| 405 | `METHOD_NOT_ALLOWED` |
-| 415 | `UNSUPPORTED_MEDIA_TYPE` |
-| 500 | `INTERNAL_SERVER_ERROR` |
-| 503 | `SYSTEM_BUSY` |
+| 400 | `invalid_request` |
+| 400 | `invalid_grant` |
+| 405 | `method_not_allowed` |
+| 415 | `unsupported_media_type` |
+| 500 | `internal_server_error` |
+| 503 | `system_busy` |
+
+The `invalid_grant` error indicates that the supplied credentials are invalid or that the user account is not eligible for token issuance.
 
 Only POST is supported. Other HTTP methods return HTTP 405 with the `Allow: POST` header.
 
@@ -291,15 +296,41 @@ Access tokens are server-managed session credentials stored alongside browser se
 
 ### Revoking an access token
 
-To revoke the token currently in use, call the logout API:
+Send an HTTP POST request to `/auth/revoke.cgi` with the access token as a URL-encoded form parameter (`application/x-www-form-urlencoded`).
 
 ```sh
-curl 'https://SERVER/websys/api.cgi' \
-  -H 'Authorization: Bearer <access-token>' \
-  -d 'cmd=logout'
+curl -X POST 'https://SERVER/auth/revoke.cgi' \
+  -H 'Content-Type: application/x-www-form-urlencoded' \
+  --data-urlencode 'token=<access-token>'
 ```
 
 The token is removed from the server-side session store and can no longer be used for authentication.
+
+On success (HTTP 200), the server returns a JSON response:
+
+```json
+{
+  "status": "OK"
+}
+```
+
+The same response is returned if the token has already been revoked or does not exist.
+
+The optional `token_type_hint` parameter is ignored. An `Authorization` header is not required.
+
+On failure, the server returns a JSON object containing an `error` field.
+
+| HTTP status | Error |
+| --- | --- |
+| 400 | `invalid_request` |
+| 405 | `method_not_allowed` |
+| 415 | `unsupported_media_type` |
+| 500 | `internal_server_error` |
+| 503 | `system_busy` |
+
+Only POST is supported. Other HTTP methods return HTTP 405 with the `Allow: POST` header.
+
+The revocation endpoint does not affect browser login sessions.
 
 ### Using Bearer authentication in a Python CGI application
 
