@@ -12,7 +12,7 @@ import websysconf
 import websys
 import util
 
-SCREEN_TYPE = 1
+SCREEN_TYPE = websysconf.LOGIN_SCREEN_TYPE
 
 #------------------------------------------------------------------------------
 def build_html():
