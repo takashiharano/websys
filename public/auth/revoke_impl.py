@@ -15,7 +15,7 @@ import util
 #------------------------------------------------------------------------------
 def proc_revoke():
     token = websys.get_request_param('token', '')
-    if not token:
+    if not token or util.typename(token) == 'list':
         return 'INVALID_REQUEST'
 
     try:

@@ -140,7 +140,7 @@ def get_sorted_session_list():
 
     new_list = []
     for sid in sessions:
-        session = sessions[sid]
+        session = sessionmgr.get_public_session_info(sessions[sid])
         uid = session['uid']
         user_full_name = _get_user_full_name(users, uid)
         session['user_full_name'] = user_full_name

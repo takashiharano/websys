@@ -112,10 +112,10 @@ def get_all_user_info(extra_info=False):
         status_info = load_user_status_info(uid)
         users[uid]['status_info'] = status_info
 
-    user_sessions = count_sessions_per_user()
+    session_counts = count_sessions_per_user()
     for uid in users:
-        if uid in user_sessions:
-            users[uid]['status_info']['sessions'] = user_sessions[uid]
+        if uid in session_counts:
+            users[uid]['status_info']['sessions'] = session_counts[uid]
         else:
             users[uid]['status_info']['sessions'] = 0
 
@@ -146,16 +146,16 @@ def _load_all_users(path, data_fields_def):
 
 #------------------------------------------------------------------------------
 def count_sessions_per_user():
-    user_sessions = {}
+    session_counts = {}
     sessions = sessionmgr.get_all_sessions_info()
     for sid in sessions:
         session = sessions[sid]
         uid = session['uid']
-        if uid in user_sessions:
-            user_sessions[uid] += 1
+        if uid in session_counts:
+            session_counts[uid] += 1
         else:
-            user_sessions[uid] = 1
-    return user_sessions
+            session_counts[uid] = 1
+    return session_counts
 
 # Create a user
 # pw_hash: HASH(HASH(pw + uid))
@@ -312,6 +312,9 @@ def modify_user(uid, pw_hash=None, full_name=None, native_name=None, kana_name=N
 
     users[uid] = user
     save_users(users)
+
+    if pw_hash is not None:
+        sessionmgr.clear_token_sessions(uid)
 
     return user
 

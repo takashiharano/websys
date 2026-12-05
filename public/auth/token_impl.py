@@ -9,11 +9,12 @@ ROOT_DIR = '../'
 
 sys.path.append(os.path.join(os.path.dirname(__file__), ROOT_DIR + 'websys'))
 import websysconf
-import websys
 import util
+import websys
+import authmgr
 
 #------------------------------------------------------------------------------
-def proc_login():
+def proc_issue():
     username = websys.get_request_param('username', '')
     password = websys.get_request_param('password', '')
 
@@ -29,15 +30,63 @@ def proc_login():
 
     result = {'status': status}
     if status == 'OK':
-        result['access_token'] = login_result['body']['sid']
+        body = login_result['body']
+        result['access_token'] = body['access_token']
+        result['refresh_token'] = body['refresh_token']
 
     return result
 
 #------------------------------------------------------------------------------
-def send_result_response(login_result):
+# RFC 6749 Section 6
+def proc_refresh():
+    refresh_token = websys.get_request_param('refresh_token', '')
+    if not refresh_token:
+        return {'status': 'INVALID_REQUEST'}
+
+    try:
+        result = authmgr.refresh(refresh_token)
+        result['status'] = 'OK'
+    except Exception as e:
+        result = {'status': str(e)}
+    return result
+
+#------------------------------------------------------------------------------
+def proc_token():
+    params = util.get_request_param_as_dict(websys.get_request_query())
+    for key in params:
+        if util.typename(params[key]) == 'list':
+            return {'status': 'INVALID_REQUEST'}
+
+    grant_type = websys.get_request_param('grant_type')
+    if grant_type is None:
+        return proc_issue()
+
+    if grant_type == 'refresh_token':
+        return proc_refresh()
+
+    return {'status': 'UNSUPPORTED_GRANT_TYPE'}
+
+#------------------------------------------------------------------------------
+def build_issued_token_info(process_result):
+    access_token = process_result['access_token']
+    refresh_token = process_result['refresh_token']
+    expires_in = websysconf.ACCESS_TOKEN_VALIDITY_SEC
+
+    info = {
+        'access_token': access_token,
+        'token_type': 'Bearer',
+        'expires_in': expires_in,
+        'refresh_token': refresh_token
+    }
+
+    return info
+
+#------------------------------------------------------------------------------
+def send_result_response(process_result):
     status_map = {
         'OK': {'http_status': 200, 'error': None},
         'INVALID_REQUEST': {'http_status': 400, 'error': 'invalid_request'},
+        'UNSUPPORTED_GRANT_TYPE': {'http_status': 400, 'error': 'unsupported_grant_type'},
         'FAILED': {'http_status': 400, 'error': 'invalid_grant'},
         'EXPIRED': {'http_status': 400, 'error': 'invalid_grant'},
         'DISABLED': {'http_status': 400, 'error': 'invalid_grant'},
@@ -53,7 +102,7 @@ def send_result_response(login_result):
         {'Pragma': 'no-cache'}
     ]
 
-    status = login_result['status']
+    status = process_result['status']
     default_status = {'http_status': 500, 'error': 'internal_server_error'}
     response_status = status_map.get(status, default_status)
     http_status = response_status['http_status']
@@ -62,22 +111,12 @@ def send_result_response(login_result):
     if http_status == 405:
         headers.append({'Allow': 'POST'})
 
-    result = build_api_login_result(login_result, error)
-    util.send_response(result, 'application/json', headers=headers, status=http_status)
-
-def build_api_login_result(login_result, error):
     if error is None:
-        access_token = login_result['access_token']
-        expires_in = websysconf.API_TOKEN_VALIDITY_SEC
-        result = {
-            'access_token': access_token,
-            'token_type': 'Bearer',
-            'expires_in': expires_in
-        }
+        response = build_issued_token_info(process_result)
     else:
-        result = {'error': error}
+        response = {'error': error}
 
-    return result
+    util.send_response(response, 'application/json', headers=headers, status=http_status)
 
 #------------------------------------------------------------------------------
 def main():
@@ -87,7 +126,7 @@ def main():
     if method == 'POST':
         content_type = websys.get_content_type()
         if content_type == 'application/x-www-form-urlencoded':
-            result = proc_login()
+            result = proc_token()
         else:
             result = {'status': 'UNSUPPORTED_MEDIA_TYPE'}
     else:

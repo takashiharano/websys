@@ -147,10 +147,13 @@ General settings are defined in `public/websys/websysconf.py`, while environment
 | `SCRAMBLE_KEY_2` | XB64 key for HTTP responses (server to browser) |
 | `SCRAMBLE_KEY_3` | XB64 key for text-file viewing |
 | `DATA_DIR` | Directory used for persistent data |
+| `LOGIN_SCREEN_TYPE` | Login screen type (0: single input, 1: separate username and password inputs) |
 | `SESSION_TIMEOUT_SEC` | Browser session inactivity timeout |
-| `API_TOKEN_VALIDITY_SEC` | API token validity period from issuance (default: 1 day) |
-| `MAX_SESSIONS_PER_USER` | Maximum browser sessions per account (default: 5) |
-| `MAX_API_TOKENS_PER_USER` | Maximum API tokens per account (default: 10) |
+| `ACCESS_TOKEN_VALIDITY_SEC` | Access token validity period from issuance (default: 1 day) |
+| `REFRESH_TOKEN_VALIDITY_SEC` | Refresh token validity period from issuance (default: 30 days) |
+| `MAX_REFRESH_TOKEN_HISTORY` | Maximum refresh token history per token session, including the current token (default: 10) |
+| `MAX_UI_SESSIONS_PER_USER` | Maximum UI sessions per account (default: 5) |
+| `MAX_TOKEN_SESSIONS_PER_USER` | Maximum token sessions per account (default: 10) |
 | `LOGIN_FAILURE_MAX` | Number of failed login attempts before locking |
 | `LOGIN_LOCK_PERIOD_SEC` | Login lock duration |
 | `ANONYMOUS_SESSION_PERIOD_SEC` | Lifetime of anonymous sessions |
@@ -233,11 +236,12 @@ On success (HTTP 200), the server returns a JSON response:
 {
   "access_token": "<access-token>",
   "token_type": "Bearer",
-  "expires_in": 86400
+  "expires_in": 86400,
+  "refresh_token": "<refresh-token>"
 }
 ```
 
-The `expires_in` value indicates the token validity period in seconds, as configured by `API_TOKEN_VALIDITY_SEC`.
+The `expires_in` value indicates the access token validity period in seconds, as configured by `ACCESS_TOKEN_VALIDITY_SEC`.
 
 On failure, the server returns a JSON object containing an `error` field.
 
@@ -245,6 +249,7 @@ On failure, the server returns a JSON object containing an `error` field.
 | --- | --- |
 | 400 | `invalid_request` |
 | 400 | `invalid_grant` |
+| 400 | `unsupported_grant_type` |
 | 405 | `method_not_allowed` |
 | 415 | `unsupported_media_type` |
 | 500 | `internal_server_error` |
@@ -255,6 +260,25 @@ The `invalid_grant` error indicates that the supplied credentials are invalid or
 Only POST is supported. Other HTTP methods return HTTP 405 with the `Allow: POST` header.
 
 Users who are required to change their password must complete the password change before obtaining an access token.
+
+### Refreshing tokens
+
+Send an HTTP POST request to `/auth/token.cgi` with
+`grant_type=refresh_token` and the current refresh token.
+
+```sh
+curl -X POST 'https://SERVER/auth/token.cgi' \
+  -H 'Content-Type: application/x-www-form-urlencoded' \
+  --data-urlencode 'grant_type=refresh_token' \
+  --data-urlencode 'refresh_token=<refresh-token>'
+```
+
+On success, a new access token and refresh token are returned.
+The previous tokens are invalidated.
+
+Clients must replace both tokens with the newly issued values.
+Reuse of a refresh token retained in the token history
+invalidates the entire token session.
 
 ### Making authenticated requests
 
@@ -286,17 +310,22 @@ The `Authorization` header takes precedence over session cookies. Browser sessio
 
 - Access tokens are valid for a fixed period from issuance (default: 24 hours).
 - Subsequent requests do not extend the token's expiration time.
-- Multiple access tokens can be issued for the same user.
-- The maximum number of API tokens per user is controlled by `MAX_API_TOKENS_PER_USER` (default: 10), independently of browser sessions.
-- When the limit is exceeded, the least recently accessed tokens are removed.
-- API tokens can be viewed and revoked through the existing session management interface.
-- When a token expires or is revoked, obtain a new token by authenticating again.
+- Refresh tokens are valid for a fixed period from each issuance (default: 30 days).
+- Multiple token sessions can be created for the same user.
+- Each token session has one current access token and one current refresh token.
+- The maximum number of token sessions per user is controlled by `MAX_TOKEN_SESSIONS_PER_USER` (default: 10), independently of UI sessions.
+- When the limit is exceeded, the least recently accessed token sessions are removed.
+- Token sessions can be managed through the existing session management interface.
+- When the access token expires, obtain new tokens using the refresh token.
+- When both tokens have expired, authenticate again.
+- Revocation and password changes invalidate the associated token sessions.
+- Refresh token history is limited by `MAX_REFRESH_TOKEN_HISTORY`.
 
-Access tokens are server-managed session credentials stored alongside browser sessions. They must be treated as opaque values by clients. They are not self-contained JWTs and are validated against server-side session data.
+Access and refresh tokens are server-managed credentials associated with token sessions. They must be treated as opaque values by clients. They are not self-contained JWTs and are validated against server-side token hashes.
 
-### Revoking an access token
+### Revoking tokens
 
-Send an HTTP POST request to `/auth/revoke.cgi` with the access token as a URL-encoded form parameter (`application/x-www-form-urlencoded`).
+Send an HTTP POST request to `/auth/revoke.cgi` with a valid access or refresh token as a URL-encoded form parameter (`application/x-www-form-urlencoded`).
 
 ```sh
 curl -X POST 'https://SERVER/auth/revoke.cgi' \
@@ -304,7 +333,7 @@ curl -X POST 'https://SERVER/auth/revoke.cgi' \
   --data-urlencode 'token=<access-token>'
 ```
 
-The token is removed from the server-side session store and can no longer be used for authentication.
+The associated token session is removed from the server-side session store, invalidating both tokens.
 
 On success (HTTP 200), the server returns a JSON response:
 

@@ -83,7 +83,7 @@ class WebContext:
         return self.session_info
 
     def set_session_info(self, session_info):
-        self.session_info = session_info
+        self.session_info = sessionmgr.get_public_session_info(session_info)
 
     #------------------------------------------------------
     # get_user_info
@@ -235,6 +235,9 @@ def on_access():
 
     authorization = os.environ.get('HTTP_AUTHORIZATION')
 
+    sid = None
+    access_token = None
+
     if authorization is None:
         sid = util.get_cookie_val(websysconf.SESSION_COOKIE_NAME)
         if sid is not None:
@@ -250,17 +253,19 @@ def on_access():
         context.set_auth_type('bearer')
         init(http_scramble=False)
 
-        sid = get_bearer_token(authorization)
-        if sid is None:
+        access_token = get_bearer_token(authorization)
+        if access_token is None:
             context.set_status('INVALID_REQUEST')
             return context
 
-    host = get_host_name() if sid is not None and not sid.startswith('a_') else ''
+    host = ''
+    if access_token is not None or (sid is not None and not sid.startswith('x_')):
+        host = get_host_name()
 
     if synchronize_start():
         try:
             context.set_status('OK')
-            context = _on_access(context, sid, host)
+            context = _on_access(context, sid, access_token, host)
         finally:
             synchronize_end()
     else:
@@ -268,15 +273,25 @@ def on_access():
 
     return context
 
-def _on_access(context, sid, host):
+def _on_access(context, sid, access_token, host):
     now = util.get_timestamp()
     now_ms = int(now * 1000)
     is_managed = False
     is_bearer = context.get_auth_type() == 'bearer'
     sessions = sessionmgr.get_all_sessions_info(clear_expired=True, now=now)
 
-    if sid in sessions and sessionmgr.is_ui_session(sid) == (not is_bearer):
+    session_info = None
+    if is_bearer:
+        token_entry = sessionmgr.find_token(access_token, 'access_token', sessions)
+        if token_entry is not None:
+            token_info = token_entry['token_info']
+            if now < token_info['exp']:
+                session_info = token_entry['session_info']
+    elif sid in sessions and sessionmgr.is_ui_session(sid):
         session_info = sessions[sid]
+
+    if session_info is not None:
+        sid = session_info['sid']
         uid = session_info['uid']
         user_info = usermgr.get_user_info(uid)
 
@@ -305,7 +320,7 @@ def _on_access(context, sid, host):
         ts = util.to_int(ts)
 
         uid = None
-        if sid is None or not sid.startswith('a_'):
+        if sid is None or not sid.startswith('x_'):
             # New session
             session_info = sessionmgr.create_new_session_info(uid, now, host)
             ts = now_ms
@@ -324,7 +339,7 @@ def _on_access(context, sid, host):
                 context.set_status('INVALID_TOKEN')
             return context
 
-        context.set_user_info(user_info) # see usermgr.create_user() for object fields
+        context.set_user_info(user_info) # see usermgr.create_new_user() for object fields
         context.set_authenticated(True)
 
         authorized = True
@@ -441,15 +456,15 @@ def login(context, uid, pw_hash, api_login=False):
         invalidate_existing_session(context)
 
     try:
-        login_info = authmgr.login(uid, pw_hash, api_login)
-        session_info = login_info['session_info']
-        user_info = login_info['user_info']
+        login_result = authmgr.login(uid, pw_hash, api_login)
+        session_info = login_result['session_info']
+        user_info = login_result['user_info']
 
         context.set_session_info(session_info)
         context.set_user_info(user_info)
 
         sid = session_info['sid']
-        status = login_info['status']
+        status = login_result['status']
 
         context.set_authenticated(True)
         context.set_authorized(status == 'OK')
@@ -459,6 +474,9 @@ def login(context, uid, pw_hash, api_login=False):
         }
         for key in user_info:
             body[key] = user_info[key]
+
+        if api_login:
+            body.update(login_result['tokens'])
 
     except Exception as e:
         status = str(e)
@@ -559,13 +577,14 @@ def append_cookie(cookies, name, value, for_anonymous):
         max_age = sessionmgr.get_anonymous_session_period_sec()
         if max_age <= 0:
             return cookies
+    else:
+        max_age = sessionmgr.get_session_timeout_value()
 
-    cookie = build_cookie_header_field(name, value)
+    cookie = build_cookie_header_field(name, value, max_age)
     cookies.append(cookie)
     return cookies
 
-def build_cookie_header_field(name, value):
-    max_age = sessionmgr.get_session_timeout_value()
+def build_cookie_header_field(name, value, max_age):
     cookie = util.build_cookie(name, value, max_age=str(max_age), path='/', http_only=True)
     return {'Set-Cookie': cookie}
 
@@ -632,7 +651,7 @@ body, pre {
 </style>
 </head>
 <body>
-<pre>''' +  msg + '''</pre>
+<pre>''' + msg + '''</pre>
 </body>
 </html>'''
     send_response(html, 'text/html')
@@ -690,7 +709,7 @@ def get_user_native_name(uid, default=None):
 def get_user_kana_name(uid, default=None):
     user_kana_name = default
     user_info = usermgr.get_user_info(uid)
-    if user_info is not None and 'kana_name' in user_info and  user_info['kana_name'] != '':
+    if user_info is not None and 'kana_name' in user_info and user_info['kana_name'] != '':
         user_kana_name = user_info['kana_name']
     return user_kana_name
 

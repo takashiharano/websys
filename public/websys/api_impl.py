@@ -182,20 +182,21 @@ def cmd_session(context):
 #----------------------------------------------------------
 def cmd_sessions(context):
     status = 'OK'
-    session_list = []
+    sessions = []
     if context.authorized:
         all = websys.get_request_param('all')
         if all is None:
-            session_list = get_session_list_from_session(context)
+            sessions = get_current_user_sessions(context)
         else:
             if context.has_permission('sysadmin'):
-                session_list = []
-                sessions = sessionmgr.get_all_sessions_info()
-                for sid in sessions:
-                    session_list.append(sessions[sid])
+                all_sessions = sessionmgr.get_all_sessions_info()
+                for sid in all_sessions:
+                    _session = all_sessions[sid]
+                    session = sessionmgr.get_public_session_info(_session)
+                    sessions.append(session)
             else:
-                session_list = get_session_list_from_session(context)
-    websys.send_result_json(status, body=session_list)
+                sessions = get_current_user_sessions(context)
+    websys.send_result_json(status, body=sessions)
 
 #----------------------------------------------------------
 # user
@@ -700,12 +701,19 @@ def on_auth_error():
     websys.send_response(obj, 'application/json')
 
 #----------------------------------------------------------
-# get user info
+# Get current user's sessions
 #----------------------------------------------------------
-def get_session_list_from_session(context):
+def get_current_user_sessions(context):
     uid = context.get_user_id()
-    session_list = sessionmgr.get_user_sessions(uid)
-    return session_list
+    sessions = sessionmgr.get_user_sessions(uid)
+
+    if sessions is None:
+        return None
+
+    for sid in sessions:
+        sessions[sid] = sessionmgr.get_public_session_info(sessions[sid])
+
+    return sessions
 
 def preprocess(context):
     status = context.get_status()

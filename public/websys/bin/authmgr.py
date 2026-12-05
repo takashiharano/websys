@@ -53,8 +53,8 @@ def do_login(uid, pw_hash, host, api_login):
             write_login_log(status, uid, host)
             raise Exception(status)
 
-    new_session_info = sessionmgr.create_and_register_session_info(uid, host, api_login)
-
+    session_result = sessionmgr.create_and_register_session_info(uid, host, api_login)
+    new_session_info = session_result['session_info']
     now = new_session_info['time']
 
     user_status_info['last_access'] = now
@@ -69,12 +69,16 @@ def do_login(uid, pw_hash, host, api_login):
     sessionmgr.set_current_session_info_to_global(new_session_info)
     write_login_log(status, uid, host, new_session_info)
 
-    login_info = {
+    login_result = {
         'status': status,
         'session_info': new_session_info,
         'user_info': user_info
     }
-    return login_info
+
+    if api_login:
+        login_result['tokens'] = session_result['tokens']
+
+    return login_result
 
 def authenticate(uid, pw_hash):
     status = 'OK'
@@ -126,6 +130,43 @@ def authenticate(uid, pw_hash):
     return result
 
 #------------------------------------------------------------------------------
+# Refresh tokens
+#------------------------------------------------------------------------------
+def refresh(token):
+    if not websys.synchronize_start():
+        raise Exception('SYSTEM_BUSY')
+
+    try:
+        return do_refresh(token)
+    finally:
+        websys.synchronize_end()
+
+def do_refresh(token):
+    now = util.get_timestamp()
+    token_entry = sessionmgr.find_token(token, 'refresh_token')
+    if token_entry is None:
+        raise Exception('FAILED')
+
+    session = token_entry['session_info']
+    token_info = token_entry['token_info']
+
+    if token_info['used']:
+        sessionmgr.clear_session(session['sid'], status='TOKEN_REUSE')
+        raise Exception('FAILED')
+
+    if now >= token_info['exp']:
+        raise Exception('EXPIRED')
+
+    uid = session['uid']
+    user_info = usermgr.get_user_info(uid)
+    if not verify_session(session, user_info):
+        raise Exception('FAILED')
+    if user_info['flags'] & usermgr.U_FLG_NEED_PW_CHANGE:
+        raise Exception('NEED_PWD_CHG')
+
+    return sessionmgr.rotate_tokens(session, now)
+
+#------------------------------------------------------------------------------
 # logout
 # return cleared session info
 #------------------------------------------------------------------------------
@@ -140,17 +181,21 @@ def logout(sid, renew=False):
 
 #------------------------------------------------------------------------------
 def revoke(token):
-    if sessionmgr.is_ui_session(token):
-        return
-
     if not websys.synchronize_start():
         raise Exception('SYSTEM_BUSY')
 
     try:
-        sessionmgr.clear_session(token)
+        token_entry = sessionmgr.find_token(token)
+        if token_entry is not None:
+            now = util.get_timestamp()
+            token_info = token_entry['token_info']
+            is_used = token_info.get('used', False)
+            if not is_used and now < token_info['exp']:
+                session = token_entry['session_info']
+                sid = session['sid']
+                sessionmgr.clear_session(sid)
     finally:
         websys.synchronize_end()
-
 
 #------------------------------------------------------------------------------
 # verify_session
