@@ -228,18 +228,18 @@ auth.lockTemporary = function(ms) {
 };
 auth.lock = function() {
   auth.locking = true;
-  auth.disableOpenBtn();
+  auth.disableEnterButton();
 };
 auth.unlock = function() {
   auth.locking = false;
   auth.onInput();
 };
-auth.enableOpenBtn = function() {
+auth.enableEnterButton = function() {
   if (!auth.locking) {
     $el('#enter-button').disabled = false;
   }
 };
-auth.disableOpenBtn = function() {
+auth.disableEnterButton = function() {
   $el('#enter-button').disabled = true;
 };
 auth.redirect = function() {
@@ -280,7 +280,7 @@ auth.changeToPwChangeScreen = function(uid, sid) {
   auth.led.on('#ff0');
   $el('#top-message').innerHTML = 'Change password&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;';
   $el('#enter-button').innerText = 'SUBMIT';
-  auth.disableOpenBtn();
+  auth.disableEnterButton();
   $el('#pw1').focus();
 };
 
@@ -356,9 +356,9 @@ auth.onInput = function() {
     }
   }
   if (f) {
-    auth.enableOpenBtn();
+    auth.enableEnterButton();
   } else {
-    auth.disableOpenBtn();
+    auth.disableEnterButton();
   }
 };
 auth.onEnterKey = function(e) {

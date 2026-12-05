@@ -117,9 +117,9 @@ websys.changePwCb = function(xhr, res) {
     websys.showInfotip(res.status);
     return;
   }
-  util.confirm('Success!\n\nLogout?\n', websys.logoutAfterCngPw);
+  util.confirm('Success!\n\nLogout?\n', websys.logoutAfterChangePw);
 };
-websys.logoutAfterCngPw = function() {
+websys.logoutAfterChangePw = function() {
   websys.logout(websys.logoutCb);
 };
 websys.logoutCb = function() {

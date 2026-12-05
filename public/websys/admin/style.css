@@ -39,9 +39,9 @@ html, body {
 }
 
 a {
-  position:relative;
-  color:#0cf;
-  text-decoration:none;
+  position: relative;
+  color: #0cf;
+  text-decoration: none;
 }
 
 a:after {
@@ -96,7 +96,7 @@ table {
   border-collapse: collapse;
 }
 
-td,th {
+td, th {
   padding: 2px 4px;
 }
 
@@ -164,7 +164,7 @@ button:disabled, input[type="button"]:disabled, input[type="submit"]:disabled {
   background: #06c;
 }
 
-td.item-list,th.item-list {
+td.item-list, th.item-list {
   border: 1px solid #484848;
   white-space: nowrap;
 }
