@@ -53,8 +53,8 @@ def do_login(uid, pw_hash, host, api_login):
             write_login_log(status, uid, host)
             raise Exception(status)
 
-    session_result = sessionmgr.create_and_register_session_info(uid, host, api_login)
-    new_session_info = session_result['session_info']
+    session_bundle = sessionmgr.create_and_register_session_info(uid, host, api_login)
+    new_session_info = session_bundle['session_info']
     now = new_session_info['time']
 
     user_status_info['last_access'] = now
@@ -76,7 +76,7 @@ def do_login(uid, pw_hash, host, api_login):
     }
 
     if api_login:
-        login_result['tokens'] = session_result['tokens']
+        login_result['issued_tokens'] = session_bundle['issued_tokens']
 
     return login_result
 

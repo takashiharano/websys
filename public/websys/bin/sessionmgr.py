@@ -175,17 +175,17 @@ def create_and_register_session_info(uid, host, api_login=False):
     #       'refresh': [...]
     #     }
     #   },
-    #   'tokens': {
+    #   'issued_tokens': {
     #     'access_token': '...',
     #     'refresh_token': '...'
     #   }
     # }
-    result = {
+    session_bundle = {
         'session_info': new_session_info,
-        'tokens': tokens
+        'issued_tokens': tokens
     }
 
-    return result
+    return session_bundle
 
 #------------------------------------------------------------------------------
 # Create session info

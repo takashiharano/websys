@@ -476,7 +476,7 @@ def login(context, uid, pw_hash, api_login=False):
             body[key] = user_info[key]
 
         if api_login:
-            body.update(login_result['tokens'])
+            body.update(login_result['issued_tokens'])
 
     except Exception as e:
         status = str(e)
