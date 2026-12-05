@@ -130,7 +130,17 @@ def get_timeline_logs_by_session(sessions, target_offset):
 #   "c_tz": "+0900",
 #   "c_addr": "::1",
 #   "c_host": "hostname",
-#   "c_ua": "Mozilla/5.0"
+#   "c_ua": "Mozilla/5.0",
+#   "token_details": {
+#     "access": {
+#       "iat": 1796432400,
+#       "exp": 1796518800
+#     },
+#     "refresh": {
+#       "iat": 1796432400,
+#       "exp": 1799024400
+#     }
+#   }
 #  },
 #  ...
 # ]
@@ -140,7 +150,11 @@ def get_sorted_session_list():
 
     new_list = []
     for sid in sessions:
-        session = sessionmgr.get_public_session_info(sessions[sid])
+        _session = sessions[sid]
+        session = sessionmgr.get_public_session_info(_session)
+        tokens = _session.get('tokens')
+        if tokens is not None:
+            session['token_details'] = build_token_details(tokens)
         uid = session['uid']
         user_full_name = _get_user_full_name(users, uid)
         session['user_full_name'] = user_full_name
@@ -149,6 +163,21 @@ def get_sorted_session_list():
     new_list.sort(key=lambda session: session['time'], reverse=True)
 
     return new_list
+
+def build_token_details(tokens):
+    access = tokens['access']
+    refresh = tokens['refresh'][-1]
+    token_details = {
+        'access': {
+            'iat': access.get('iat'),
+            'exp': access['exp']
+        },
+        'refresh': {
+            'iat': refresh.get('iat'),
+            'exp': refresh['exp']
+        }
+    }
+    return token_details
 
 def _get_user_full_name(users, uid):
     if uid in users:

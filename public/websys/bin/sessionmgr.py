@@ -226,6 +226,7 @@ def build_token(now, uid, sid, token_type, validity_sec):
 
     token_info = {
         'hash': util.hash(token_value, 'SHA-256'),
+        'iat': now,
         'exp': exp
     }
 

@@ -963,7 +963,7 @@ main.buildSessionInfoOne = function(session, now, idx) {
   var brws = util.getBrowserInfo(ua);
   var dispUa = brws.name + ' ' + brws.version;
   var led = main.buildLedHtml(now, laTime, false, true);
-  var ssidLink = '<span class="pseudo-link link-button" onclick="main.confirmLogoutSession(\'' + uid + '\', \'' + sid + '\');" data-tooltip="' + sid + '">' + ssid + '</span>';
+  var ssidLink = '<span class="pseudo-link link-button" onclick="main.confirmLogoutSession(\'' + sid + '\');" data-tooltip="' + sid + '">' + ssid + '</span>';
   var dispSid = ((sid == cSid) ? '<span class="text-skyblue" style="cursor:default;margin-right:2px;" data-tooltip2="Current Session">*</span>' : '<span style="cursor:default;margin-right:2px;">&nbsp;</span>') + ssidLink;
   var timeId = 'tm-' + idx;
   var tmspan = '<span id="' + timeId + '"></span>';
@@ -1184,7 +1184,17 @@ main.sortItemList = function(sortIdx, sortOrder) {
   main.drawUserList(main.userList, sortIdx, sortOrder);
 };
 
-main.confirmLogoutSession = function(uid, sid) {
+main.confirmLogoutSession = function(sid) {
+  var session = null;
+  for (var i = 0; i < main.sessions.length; i++) {
+    var _session = main.sessions[i];
+    if (_session['sid'] == sid) {
+      session = _session;
+      break;
+    }
+  }
+  if (!session) return;
+  var uid = session['uid'];
   var cSid = websys.getSessionId();
   var currentUid = websys.getUserId();
   var m = 'Logout?\n\n';
@@ -1196,8 +1206,34 @@ main.confirmLogoutSession = function(uid, sid) {
   if (uid == currentUid) m += ' <span class="you">(You)</span>';
   m += '\n';
   m += 'sid: ' + sid;
+  var tokenDetails = session['token_details'];
+  if (tokenDetails) {
+    var now = Math.floor(util.now() / 1000);
+    var fmt = '%YYYY-%MM-%DD %HH:%mm:%SS';
+    m += '\n\n';
+    m += 'Session Type   : Token\n';
+    m += 'Session Created: ' + main.getDateTimeString(session['c_time'], main.INSEC, fmt) + '\n';
+    m += 'Last Access    : ' + main.getDateTimeString(session['time'], main.INSEC, fmt) + '\n';
+    m += '\n';
+    m += main.buildTokenDetailHtml('Access Token', tokenDetails['access'], now);
+    m += '\n';
+    m += main.buildTokenDetailHtml('Refresh Token', tokenDetails['refresh'], now);
+  }
   m += '</div>';
   util.confirm(m, main.logoutSession, {data: sid});
+};
+main.buildTokenDetailHtml = function(name, tokenInfo, now) {
+  var fmt = '%YYYY-%MM-%DD %HH:%mm:%SS';
+  var issuedAt = tokenInfo['iat'] == null ? 'Unknown' : main.getDateTimeString(tokenInfo['iat'], main.INSEC, fmt);
+  var exp = tokenInfo['exp'];
+  var expiresAt = main.getDateTimeString(exp, main.INSEC, fmt);
+  var remaining = exp - now;
+  var remainingText = ((remaining > 0) ? util.ms2time(remaining * 1000, 1) : '<span class="warn-red">Expired</span>');
+  var html = '  <b>' + name + '</b>\n';
+  html += '  Issued at : ' + issuedAt + '\n';
+  html += '  Expires at: ' + expiresAt + '\n';
+  html += '  Remaining : ' + remainingText + '\n';
+  return html;
 };
 main.logoutSession = function(sid) {
   var params = {
