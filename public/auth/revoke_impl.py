@@ -13,6 +13,7 @@ import authmgr
 import util
 
 #------------------------------------------------------------------------------
+# RFC 7009 Section 2.1: revocation request (partially conforms)
 def proc_revoke():
     token = websys.get_request_param('token', '')
     if not token or util.typename(token) == 'list':
@@ -27,6 +28,7 @@ def proc_revoke():
 
 #------------------------------------------------------------------------------
 def send_result_response(status):
+    # RFC 7009 Section 2.2: revocation response (partially conforms)
     status_map = {
         'OK': {'http_status': 200, 'error': None},
         'INVALID_REQUEST': {'http_status': 400, 'error': 'invalid_request'},

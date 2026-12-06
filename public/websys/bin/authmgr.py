@@ -150,6 +150,7 @@ def do_refresh(token):
     session = token_entry['session_info']
     token_info = token_entry['token_info']
 
+    # RFC 9700 Section 4.14.2: refresh token rotation (partially conforms)
     if token_info['used']:
         sessionmgr.clear_session(session['sid'], status='TOKEN_REUSE')
         raise Exception('FAILED')

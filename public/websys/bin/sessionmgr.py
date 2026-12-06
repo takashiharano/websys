@@ -208,7 +208,7 @@ def build_token(now, uid, sid, token_type, validity_sec):
     jti = util.hash(r1 + r2, 'SHA-256')
     audience = 'api' if token_type == 'access_token' else 'auth'
 
-    # Claims based on RFC 7519, Section 4.1
+    # RFC 7519 Section 4.1: registered claims (reference, non-JWT format)
     token_data = {
         'iss': 'websys',
         'sub': uid,

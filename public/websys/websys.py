@@ -210,6 +210,7 @@ class WebContext:
         self.timestamp = ts
 
 #------------------------------------------------------------------------------
+# RFC 6750 Section 2.1: Bearer credential syntax (conforms)
 def get_bearer_token(authorization):
     m = util.str_find(authorization.strip(), r'\A(?i:Bearer) +([A-Za-z0-9._~+/\-]+=*)\Z')
     if m is None:
@@ -245,6 +246,7 @@ def on_access():
 
         method = os.environ.get('REQUEST_METHOD', '')
         if method not in ('GET', 'HEAD', 'OPTIONS'):
+            # RFC 6454 Section 7: Origin header (reference)
             origin = os.environ.get('HTTP_ORIGIN', '')
             if origin != websysenv.CSRF_ALLOWED_ORIGIN:
                 context.set_status('FORBIDDEN')

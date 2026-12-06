@@ -15,6 +15,7 @@ import authmgr
 
 #------------------------------------------------------------------------------
 def proc_issue():
+    # RFC 6749 Section 4.3: password-based grant (reference)
     username = websys.get_request_param('username', '')
     password = websys.get_request_param('password', '')
 
@@ -37,7 +38,7 @@ def proc_issue():
     return result
 
 #------------------------------------------------------------------------------
-# RFC 6749 Section 6
+# RFC 6749 Section 6: refresh token grant (partially conforms)
 def proc_refresh():
     refresh_token = websys.get_request_param('refresh_token', '')
     if not refresh_token:
@@ -72,6 +73,7 @@ def build_issued_token_info(process_result):
     refresh_token = process_result['refresh_token']
     expires_in = websysconf.ACCESS_TOKEN_VALIDITY_SEC
 
+    # RFC 6749 Section 5.1: token response fields (conforms)
     info = {
         'access_token': access_token,
         'token_type': 'Bearer',
@@ -83,6 +85,7 @@ def build_issued_token_info(process_result):
 
 #------------------------------------------------------------------------------
 def send_result_response(process_result):
+    # RFC 6749 Section 5.2: error responses (partially conforms)
     status_map = {
         'OK': {'http_status': 200, 'error': None},
         'INVALID_REQUEST': {'http_status': 400, 'error': 'invalid_request'},
@@ -123,6 +126,7 @@ def main():
     websys.init(http_scramble=False)
     method = os.environ.get('REQUEST_METHOD', 'GET')
 
+    # RFC 6749 Section 3.2: POST requirement (conforms)
     if method == 'POST':
         content_type = websys.get_content_type()
         if content_type == 'application/x-www-form-urlencoded':
