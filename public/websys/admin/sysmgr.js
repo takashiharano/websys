@@ -1208,32 +1208,51 @@ main.confirmLogoutSession = function(sid) {
   m += 'sid: ' + sid;
   var tokenDetails = session['token_details'];
   if (tokenDetails) {
-    var now = Math.floor(util.now() / 1000);
     var fmt = '%YYYY-%MM-%DD %HH:%mm:%SS';
     m += '\n\n';
     m += 'Session Type   : Token\n';
     m += 'Session Created: ' + main.getDateTimeString(session['c_time'], main.INSEC, fmt) + '\n';
     m += 'Last Access    : ' + main.getDateTimeString(session['time'], main.INSEC, fmt) + '\n';
     m += '\n';
-    m += main.buildTokenDetailHtml('Access Token', tokenDetails['access'], now);
+    m += main.buildTokenDetailHtml('Access Token', tokenDetails['access'], 'access');
     m += '\n';
-    m += main.buildTokenDetailHtml('Refresh Token', tokenDetails['refresh'], now);
+    m += main.buildTokenDetailHtml('Refresh Token', tokenDetails['refresh'], 'refresh');
   }
   m += '</div>';
-  util.confirm(m, main.logoutSession, {data: sid});
+  var dialog = util.confirm(m, main.logoutSession, {data: sid});
+  if (tokenDetails) {
+    main.startTokenRemainingCounter(dialog, 'access', tokenDetails['access']);
+    main.startTokenRemainingCounter(dialog, 'refresh', tokenDetails['refresh']);
+  }
 };
-main.buildTokenDetailHtml = function(name, tokenInfo, now) {
+main.buildTokenDetailHtml = function(name, tokenInfo, type) {
   var fmt = '%YYYY-%MM-%DD %HH:%mm:%SS';
-  var issuedAt = tokenInfo['iat'] == null ? 'Unknown' : main.getDateTimeString(tokenInfo['iat'], main.INSEC, fmt);
+  var iat = tokenInfo['iat'];
+  var issuedAt = main.getDateTimeString(iat, main.INSEC, fmt);
   var exp = tokenInfo['exp'];
   var expiresAt = main.getDateTimeString(exp, main.INSEC, fmt);
-  var remaining = exp - now;
-  var remainingText = ((remaining > 0) ? util.ms2time(remaining * 1000, 1) : '<span class="warn-red">Expired</span>');
   var html = '  <b>' + name + '</b>\n';
   html += '  Issued at : ' + issuedAt + '\n';
   html += '  Expires at: ' + expiresAt + '\n';
-  html += '  Remaining : ' + remainingText + '\n';
+  html += '  Remaining : <span data-token-type="' + type + '"></span>\n';
   return html;
+};
+main.startTokenRemainingCounter = function(dialog, type, tokenInfo) {
+  var el = dialog.dlg.el.querySelector('[data-token-type="' + type + '"]');
+  var exp = tokenInfo['exp'] * 1000;
+  var stopped = false;
+  var opt = {
+    unsigned: true,
+    cb: function(v) {
+      if (stopped) return;
+      if (!dialog.dlg.open || v >= 0) {
+        stopped = true;
+        util.timecounter.stop(el);
+        if (v >= 0) el.innerHTML = '<span class="warn-red">Expired</span>';
+      }
+    }
+  };
+  util.timecounter.start(el, exp, opt);
 };
 main.logoutSession = function(sid) {
   var params = {
