@@ -72,13 +72,15 @@ def build_issued_token_info(process_result):
     access_token = process_result['access_token']
     refresh_token = process_result['refresh_token']
     expires_in = websysconf.ACCESS_TOKEN_VALIDITY_SEC
+    refresh_expires_in = websysconf.REFRESH_TOKEN_VALIDITY_SEC
 
-    # RFC 6749 Section 5.1: token response fields (conforms)
+    # RFC 6749 Section 5.1: token response fields (conforms, with extensions)
     info = {
         'access_token': access_token,
         'token_type': 'Bearer',
         'expires_in': expires_in,
-        'refresh_token': refresh_token
+        'refresh_token': refresh_token,
+        'refresh_expires_in': refresh_expires_in
     }
 
     return info
