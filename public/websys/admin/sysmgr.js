@@ -1240,19 +1240,24 @@ main.buildTokenDetailHtml = function(name, tokenInfo, type) {
 main.startTokenRemainingCounter = function(dialog, type, tokenInfo) {
   var el = dialog.dlg.el.querySelector('[data-token-type="' + type + '"]');
   var exp = tokenInfo['exp'] * 1000;
-  var stopped = false;
+  var ctx = {
+    dialog: dialog,
+    el: el,
+    stopped: false
+  };
   var opt = {
     unsigned: true,
-    cb: function(v) {
-      if (stopped) return;
-      if (!dialog.dlg.open || v >= 0) {
-        stopped = true;
-        util.timecounter.stop(el);
-        if (v >= 0) el.innerHTML = '<span class="warn-red">Expired</span>';
-      }
-    }
+    cb: main.onTokenRemainingCounterUpdate.bind(null, ctx)
   };
   util.timecounter.start(el, exp, opt);
+};
+main.onTokenRemainingCounterUpdate = function(ctx, v) {
+  if (ctx.stopped) return;
+  if (!ctx.dialog.dlg.open || (v >= 0)) {
+    ctx.stopped = true;
+    util.timecounter.stop(ctx.el);
+    if (v >= 0) ctx.el.innerHTML = '<span class="warn-red">Expired</span>';
+  }
 };
 main.logoutSession = function(sid) {
   var params = {
