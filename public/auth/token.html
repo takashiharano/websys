@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<script src="../libs/util.js"></script>
+<title>API Token</title>
+<style>
+body {
+  width: calc(100% - 17px);
+  height: calc(100vh - 17px);
+}
+body, textarea {
+  background: #000;
+  color: #fff;
+  font-size: 12px;
+  font-family: Consolas, Monaco, Menlo, monospace, sans-serif;
+}
+a {
+  color: #08e;
+}
+input {
+  font-size: 12px;
+  border: none;
+  border-bottom: solid 1px #888;
+  padding: 2px;
+  color: #fff;
+  background: transparent;
+  font-family: Consolas, Monaco, Menlo, monospace, sans-serif;
+  outline: none;
+}
+button, input[type="button"], input[type="submit"] {
+  width: 100%;
+  border: none;
+  border-radius: 1px;
+  outline: none;
+  color: #fff;
+  background: #06c;
+  font-size: 12px;
+  transition: all 0.2s ease;
+}
+button:hover, input[type="button"]:hover, input[type="submit"]:hover {
+  cursor: pointer;
+  background: #08e;
+  color: #fff;
+  transition: all 0.2s ease;
+}
+button:disabled, input[type="button"]:disabled, input[type="submit"]:disabled {
+  opacity: 0.5;
+}
+
+input {
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid #333;
+  outline: none;
+  font-size: 12px;
+  font-family: Consolas, Monaco, Menlo, monospace, sans-serif;
+}
+
+input:-webkit-autofill {
+  -webkit-transition: all 86400s;
+  transition: all 86400s;
+}
+
+#wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: calc(100vh - 17px);
+}
+
+#login {
+  position: relative;
+  display: inline-block;
+  width: 320px;
+  margin: auto;
+  padding: 16px 0;
+  text-align: center;
+}
+
+#token-result {
+  position: relative;
+  width: 640px;
+  left: 50%;
+  margin-top: 20px;
+  text-align: left;
+  transform: translateX(-50%);
+  color: #ccc;
+}
+#token-result textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 80px;
+  border: 1px solid #333;
+  outline: none;
+  padding: 2px;
+  resize: vertical;
+  overflow-wrap: anywhere;
+  margin-top: 4px;
+  color: inherit;
+}
+#token-result button {
+  width: auto;
+  float: right;
+}
+.token-label {
+  color: #999;
+}
+.token-remaining {
+  margin-left: 12px;
+  color: #80a0c0;
+}
+</style>
+<script>
+var auth = {};
+auth.led = null;
+auth.locking = false;
+
+auth.onEnterButton = function() {
+  auth.getToken();
+};
+
+auth.getToken = function() {
+  if (auth.locking) return;
+  var id = $el('#id').value;
+  var pw = $el('#pw').value;
+  if (!id || !pw) return;
+  auth.lock();
+  auth.clearTokens();
+  auth.led.off();
+  auth.showInfo('<span style="color:#888;">Please wait...</span>', 0);
+  auth.doGetToken(id, pw);
+};
+
+auth.doGetToken = function(id, pw) {
+  var param = {
+    username: id,
+    password: pw
+  };
+  var req = {
+    url: 'token.cgi',
+    method: 'POST',
+    data: param,
+    responseType: 'json',
+    timeout: 30000,
+    cb: auth.getTokenCb
+  };
+  util.http(req);
+};
+
+auth.getTokenCb = function(xhr, res, req) {
+  $el('#pw').value = '';
+  req.data = null;
+  if (xhr.status == 200) {
+    if (res && res.access_token && res.refresh_token) {
+      auth.onGetTokenOK(res);
+      return;
+    }
+    auth.onGetTokenFailed('INVALID_RESPONSE');
+    return;
+  }
+  var status = 'ERROR: ' + xhr.status;
+  try {
+    var data = util.fromJSON(res);
+    if (data && data.error) status += ' ' + data.error;
+  } catch (e) {}
+  auth.onGetTokenFailed(status);
+};
+
+auth.onGetTokenOK = function(res) {
+  auth.led.on('#0f0');
+  auth.showTokens(res);
+  var m = '<span style="color:#09f;">OK</span>';
+  auth.textseq($el('#message'), m, 2, auth.unlock);
+};
+
+auth.onGetTokenFailed = function(status) {
+  auth.led.on('#f88');
+  var msg = '<span style="color:#f66;">' + util.escHtml(status) + '</span>';
+  auth.textseq($el('#message'), msg, 2, auth.unlock);
+};
+
+auth.textseq = function(el, msg, cursor, oncomplete) {
+  var opt = {
+    cursor: cursor,
+    oncomplete: oncomplete
+  };
+  el.textseq(msg, opt);
+};
+
+auth.showInfo = function(m, s) {
+  util.writeHTML('#message', m, s);
+};
+
+auth.showTokens = function(res) {
+  var now = util.now();
+  var accessExp = now + res.expires_in * 1000;
+  var refreshExp = now + res.refresh_expires_in * 1000;
+  $el('#access-token').value = res.access_token;
+  $el('#refresh-token').value = res.refresh_token;
+  $el('#token-type').innerText = res.token_type;
+  $el('#expires-in').innerText = res.expires_in + ' sec';
+  $el('#refresh-expires-in').innerText = res.refresh_expires_in + ' sec';
+  auth.startTokenRemainingCounter('#access-token-remaining', accessExp);
+  auth.startTokenRemainingCounter('#refresh-token-remaining', refreshExp);
+  auth.setCopyButtonsEnabled(true);
+};
+
+auth.clearTokens = function() {
+  $el('#access-token').value = '';
+  $el('#refresh-token').value = '';
+  $el('#token-type').innerText = '';
+  $el('#expires-in').innerText = '';
+  $el('#refresh-expires-in').innerText = '';
+  auth.clearTokenRemainingCounter('#access-token-remaining');
+  auth.clearTokenRemainingCounter('#refresh-token-remaining');
+  auth.setCopyButtonsEnabled(false);
+};
+
+auth.startTokenRemainingCounter = function(selector, exp) {
+  var el = $el(selector);
+  var ctx = {
+    el: el,
+    stopped: false
+  };
+  var opt = {
+    unsigned: true,
+    cb: auth.onTokenRemainingCounterUpdate.bind(null, ctx)
+  };
+  util.timecounter.start(el, exp, opt);
+};
+
+auth.onTokenRemainingCounterUpdate = function(ctx, v) {
+  if (ctx.stopped || v < 0) return;
+  ctx.stopped = true;
+  util.timecounter.stop(ctx.el);
+  ctx.el.innerText = 'Expired';
+};
+
+auth.clearTokenRemainingCounter = function(selector) {
+  var el = $el(selector);
+  if (util.timecounter.getObj(el)) {
+    util.timecounter.stop(el);
+  }
+  el.innerText = '';
+};
+
+auth.setCopyButtonsEnabled = function(enabled) {
+  $el('#copy-access-token').disabled = !enabled;
+  $el('#copy-refresh-token').disabled = !enabled;
+};
+
+auth.copyToken = function(id) {
+  var el = $el('#' + id);
+  if (util.copy(el.value)) {
+    auth.showInfo('<span style="color:#09f;">Copied</span>', 0);
+  } else {
+    el.focus();
+    el.select();
+    auth.showInfo('<span style="color:#f66;">Copy failed</span>', 0);
+  }
+};
+
+auth.lock = function() {
+  auth.locking = true;
+  $el('#id').readOnly = true;
+  $el('#pw').readOnly = true;
+  auth.disableEnterButton();
+};
+auth.unlock = function() {
+  auth.locking = false;
+  $el('#id').readOnly = false;
+  $el('#pw').readOnly = false;
+  auth.onInput();
+};
+auth.enableEnterButton = function() {
+  if (!auth.locking) {
+    $el('#enter-button').disabled = false;
+  }
+};
+auth.disableEnterButton = function() {
+  $el('#enter-button').disabled = true;
+};
+
+auth.onInput = function() {
+  if ($el('#id').value && $el('#pw').value) {
+    auth.enableEnterButton();
+  } else {
+    auth.disableEnterButton();
+  }
+};
+auth.onEnterKey = function(e) {
+  if ($el('#id').hasFocus() || $el('#pw').hasFocus()) {
+    if ($el('#id').value && $el('#pw').value) {
+      auth.getToken();
+    }
+  }
+};
+
+auth.registerInputEventHandler = function(el) {
+  el.addEventListener('keydown', auth.onInput);
+  el.addEventListener('keyup', auth.onInput);
+  el.addEventListener('input', auth.onInput);
+  el.addEventListener('change', auth.onInput);
+};
+
+onLoad = function() {
+  util.addKeyHandler(13, 'down', auth.onEnterKey);
+
+  var opt = {
+    speed: 125
+  };
+  auth.led = new util.Led('#led', opt);
+
+  auth.registerInputEventHandler($el('#id'));
+  auth.registerInputEventHandler($el('#pw'));
+
+  $el('#id').focus();
+  auth.onInput();
+};
+window.addEventListener('load', onLoad, true);
+</script>
+</head>
+<body>
+<div id="wrapper">
+  <div id="login">
+    <div>
+      <span id="led"></span><span style="margin-left:8px;" id="top-message">Enter credentials</span>
+    </div>
+    <div id="info1">
+      <div style="margin-top:20px;">
+        <input type="text" id="id" placeholder="Username" spellcheck="false" autocomplete="username">
+      </div>
+      <div style="margin-top:10px;">
+        <input type="password" id="pw" placeholder="Password" autocomplete="current-password"><br>
+      </div>
+    </div>
+
+    <div style="margin-top:10px;text-align:left;">
+      <span id="message"></span><br>
+    </div>
+    <div style="margin-top:16px;">
+      <button id="enter-button" onclick="auth.onEnterButton();" disabled>Get Token</button>
+    </div>
+
+    <div id="token-result">
+      <div>
+        <span class="token-label">Token type:</span> <span id="token-type"></span>
+      </div>
+      <div style="margin-top:10px;">
+        <span class="token-label">Access Token</span><button id="copy-access-token" onclick="auth.copyToken('access-token');" data-tooltip="Copy" disabled>&#x29C9;</button>
+      </div>
+      <textarea id="access-token" readonly spellcheck="false"></textarea>
+      <div style="margin-top:4px;">
+        <span class="token-label">Expires in:</span> <span id="expires-in"></span><span id="access-token-remaining" class="token-remaining"></span>
+      </div>
+      <div style="margin-top:10px;">
+        <span class="token-label">Refresh Token</span><button id="copy-refresh-token" onclick="auth.copyToken('refresh-token');" data-tooltip="Copy" disabled>&#x29C9;</button>
+      </div>
+      <textarea id="refresh-token" readonly spellcheck="false"></textarea>
+      <div style="margin-top:4px;">
+        <span class="token-label">Expires in:</span> <span id="refresh-expires-in"></span><span id="refresh-token-remaining" class="token-remaining"></span>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
