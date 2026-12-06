@@ -963,7 +963,7 @@ main.buildSessionInfoOne = function(session, now, idx) {
   var brws = util.getBrowserInfo(ua);
   var dispUa = brws.name + ' ' + brws.version;
   var led = main.buildLedHtml(now, laTime, false, true);
-  var ssidLink = '<span class="pseudo-link link-button" onclick="main.confirmLogoutSession(\'' + sid + '\');" data-tooltip="' + sid + '">' + ssid + '</span>';
+  var ssidLink = '<span class="pseudo-link link-button" onclick="main.showSessionDetails(\'' + sid + '\');" data-tooltip="' + sid + '">' + ssid + '</span>';
   var dispSid = ((sid == cSid) ? '<span class="text-skyblue" style="cursor:default;margin-right:2px;" data-tooltip2="Current Session">*</span>' : '<span style="cursor:default;margin-right:2px;">&nbsp;</span>') + ssidLink;
   var timeId = 'tm-' + idx;
   var tmspan = '<span id="' + timeId + '"></span>';
@@ -1184,7 +1184,7 @@ main.sortItemList = function(sortIdx, sortOrder) {
   main.drawUserList(main.userList, sortIdx, sortOrder);
 };
 
-main.confirmLogoutSession = function(sid) {
+main.showSessionDetails = function(sid) {
   var session = null;
   for (var i = 0; i < main.sessions.length; i++) {
     var _session = main.sessions[i];
@@ -1194,18 +1194,56 @@ main.confirmLogoutSession = function(sid) {
     }
   }
   if (!session) return;
+  var ctx = {session: session};
+  var opt = {
+    title: 'Session Details',
+    buttons: [
+      {label: 'Logout', cb: main.confirmLogoutSession},
+      {label: 'Close', focus: true}
+    ],
+    data: ctx
+  };
+  var html = main.buildSessionDetailHtml(session);
+  html = util.convertNewLine(html, '<br>');
+  var dialog = util.dialog.open(html, opt);
+  ctx.dialog = dialog;
+  var titleEl = dialog.el.querySelector('.dialog-title');
+  var logoutBtn = dialog.btnEls[0];
+  var titleStyle = {
+     display: 'flex',
+     'align-items': 'center',
+     'justify-content': 'space-between',
+     gap: '1em'
+  };
+  util.setStyle(titleEl, titleStyle);
+  logoutBtn.classList.add('button-red');
+  util.setStyle(logoutBtn, 'margin', '0');
+  titleEl.appendChild(logoutBtn);
+  util.setStyle(dialog.btnEls[1], 'margin-left', '0');
+  var tokenDetails = session['token_details'];
+  if (tokenDetails) {
+    main.startTokenRemainingCounter(dialog, 'access', tokenDetails['access']);
+    main.startTokenRemainingCounter(dialog, 'refresh', tokenDetails['refresh']);
+  }
+};
+main.buildSessionIdentityHtml = function(session) {
   var uid = session['uid'];
+  var sid = session['sid'];
   var cSid = websys.getSessionId();
   var currentUid = websys.getUserId();
-  var m = 'Logout?\n\n';
+  var html = '';
   if (sid == cSid) {
-    m += '<span class="warn-red" style="font-weight:bold;">[CURRENT SESSION]</span>\n';
+    html += '<span class="warn-red" style="font-weight:bold;">[CURRENT SESSION]</span>\n';
   }
-  m += '<div style="text-align:left;">';
-  m += 'uid: ' + uid;
-  if (uid == currentUid) m += ' <span class="you">(You)</span>';
-  m += '\n';
-  m += 'sid: ' + sid;
+  html += 'uid: ' + util.escHtml(uid);
+  if (uid == currentUid) html += ' <span class="you">(You)</span>';
+  html += '\n';
+  html += 'sid: ' + sid;
+  return html;
+};
+main.buildSessionDetailHtml = function(session) {
+  var m = '<div style="text-align:left;">';
+  m += main.buildSessionIdentityHtml(session);
   var tokenDetails = session['token_details'];
   if (tokenDetails) {
     var fmt = '%YYYY-%MM-%DD %HH:%mm:%SS';
@@ -1219,11 +1257,7 @@ main.confirmLogoutSession = function(sid) {
     m += main.buildTokenDetailHtml('Refresh Token', tokenDetails['refresh'], 'refresh');
   }
   m += '</div>';
-  var dialog = util.confirm(m, main.logoutSession, {data: sid});
-  if (tokenDetails) {
-    main.startTokenRemainingCounter(dialog, 'access', tokenDetails['access']);
-    main.startTokenRemainingCounter(dialog, 'refresh', tokenDetails['refresh']);
-  }
+  return m;
 };
 main.buildTokenDetailHtml = function(name, tokenInfo, type) {
   var fmt = '%YYYY-%MM-%DD %HH:%mm:%SS';
@@ -1238,7 +1272,7 @@ main.buildTokenDetailHtml = function(name, tokenInfo, type) {
   return html;
 };
 main.startTokenRemainingCounter = function(dialog, type, tokenInfo) {
-  var el = dialog.dlg.el.querySelector('[data-token-type="' + type + '"]');
+  var el = dialog.el.querySelector('[data-token-type="' + type + '"]');
   var exp = tokenInfo['exp'] * 1000;
   var ctx = {
     dialog: dialog,
@@ -1253,11 +1287,37 @@ main.startTokenRemainingCounter = function(dialog, type, tokenInfo) {
 };
 main.onTokenRemainingCounterUpdate = function(ctx, v) {
   if (ctx.stopped) return;
-  if (!ctx.dialog.dlg.open || (v >= 0)) {
+  if (!ctx.dialog.open || (v >= 0)) {
     ctx.stopped = true;
     util.timecounter.stop(ctx.el);
     if (v >= 0) ctx.el.innerHTML = '<span class="warn-red">Expired</span>';
   }
+};
+main.confirmLogoutSession = function(ctx) {
+  var session = ctx.session;
+  var m = 'Logout this session?\n\n';
+  m += '<div style="text-align:left;">';
+  m += main.buildSessionIdentityHtml(session);
+  if (session['token_details']) {
+    m += '\n\n<span class="warn-red">Both access and refresh tokens will be invalidated.</span>';
+  }
+  m += '</div>';
+  var opt = {
+    labelY: 'Logout',
+    labelN: 'Cancel',
+    focus: 'no',
+    data: ctx
+  };
+  var dialog = util.confirm(m, main.onLogoutSessionConfirmed, main.onLogoutSessionCanceled, opt);
+  dialog.dlg.btnEls[0].classList.add('button-red');
+  return false;
+};
+main.onLogoutSessionConfirmed = function(ctx) {
+  ctx.dialog.pressButton(1);
+  main.logoutSession(ctx.session['sid']);
+};
+main.onLogoutSessionCanceled = function(ctx) {
+  ctx.dialog.btnEls[1].focus();
 };
 main.logoutSession = function(sid) {
   var params = {
