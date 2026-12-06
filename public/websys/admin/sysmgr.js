@@ -1210,10 +1210,10 @@ main.showSessionDetails = function(sid) {
   var titleEl = dialog.el.querySelector('.dialog-title');
   var logoutBtn = dialog.btnEls[0];
   var titleStyle = {
-     display: 'flex',
-     'align-items': 'center',
-     'justify-content': 'space-between',
-     gap: '1em'
+    display: 'flex',
+    'align-items': 'center',
+    'justify-content': 'space-between',
+    gap: '1em'
   };
   util.setStyle(titleEl, titleStyle);
   logoutBtn.classList.add('button-red');
