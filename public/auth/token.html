@@ -66,16 +66,51 @@ input:-webkit-autofill {
 
 #wrapper {
   position: relative;
-  display: flex;
-  align-items: center;
+  display: grid;
+  grid-template-columns: 640px;
+  grid-template-rows: auto auto;
+  justify-content: center;
+  align-content: center;
+  justify-items: center;
   min-height: calc(100vh - 17px);
+}
+
+#token-tabs {
+  grid-area: 1 / 1;
+  display: flex;
+  justify-content: center;
+  width: 320px;
+  margin-bottom: 16px;
+}
+#token-tabs button {
+  width: 50%;
+  padding: 6px 0;
+  background: transparent;
+  color: #888;
+  border-bottom: 2px solid #333;
+}
+#token-tabs button:hover {
+  color: #ccc;
+}
+#token-tabs button[aria-selected="true"] {
+  color: #ddd;
+  border-bottom-color: #08e;
+}
+
+#login, #token-info {
+  grid-area: 2 / 1;
+  align-self: start;
+}
+#login[hidden], #token-info[hidden] {
+  display: block;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
 }
 
 #login {
   position: relative;
-  display: inline-block;
   width: 320px;
-  margin: auto;
   padding: 16px 0;
   text-align: center;
 }
@@ -89,7 +124,7 @@ input:-webkit-autofill {
   transform: translateX(-50%);
   color: #ccc;
 }
-#token-result textarea {
+#token-result textarea, #inspect-token {
   display: block;
   box-sizing: border-box;
   width: 100%;
@@ -106,10 +141,52 @@ input:-webkit-autofill {
   width: auto;
   float: right;
 }
+#token-result .token-info-button {
+  margin-right: 6px;
+  background: #223344;
+  color: #abc;
+}
+#token-result .token-info-button:hover {
+  background: #334455;
+  color: #fff;
+}
 .token-label {
   color: #999;
 }
 .token-remaining {
+  margin-left: 12px;
+  color: #80a0c0;
+}
+#token-info {
+  width: 640px;
+  padding: 16px 0;
+  color: #ccc;
+}
+#inspect-message {
+  min-height: 1em;
+  margin-top: 4px;
+  color: #f66;
+}
+#token-claims {
+  width: 100%;
+  margin-top: 8px;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+#token-claims th {
+  width: 110px;
+  font-weight: normal;
+  text-align: left;
+  vertical-align: top;
+  color: #999;
+}
+#token-claims th, #token-claims td {
+  padding: 3px 0;
+}
+#token-claims td {
+  overflow-wrap: anywhere;
+}
+#info-remaining {
   margin-left: 12px;
   color: #80a0c0;
 }
@@ -118,6 +195,14 @@ input:-webkit-autofill {
 var auth = {};
 auth.led = null;
 auth.locking = false;
+
+auth.selectTab = function(tab) {
+  var getToken = tab == 'get';
+  $el('#login').hidden = !getToken;
+  $el('#token-info').hidden = getToken;
+  $el('#get-tab').setAttribute('aria-selected', getToken);
+  $el('#info-tab').setAttribute('aria-selected', !getToken);
+};
 
 auth.onEnterButton = function() {
   auth.getToken();
@@ -174,7 +259,12 @@ auth.onGetTokenOK = function(res) {
   auth.led.on('#0f0');
   auth.showTokens(res);
   var m = '<span style="color:#09f;">OK</span>';
-  auth.textseq($el('#message'), m, 2, auth.unlock);
+  auth.textseq($el('#message'), m, 2, auth.onGetTokenComplete);
+};
+
+auth.onGetTokenComplete = function() {
+  auth.unlock();
+  auth.setTokenButtonsEnabled(true);
 };
 
 auth.onGetTokenFailed = function(status) {
@@ -206,7 +296,6 @@ auth.showTokens = function(res) {
   $el('#refresh-expires-in').innerText = res.refresh_expires_in + ' sec';
   auth.startTokenRemainingCounter('#access-token-remaining', accessExp);
   auth.startTokenRemainingCounter('#refresh-token-remaining', refreshExp);
-  auth.setCopyButtonsEnabled(true);
 };
 
 auth.clearTokens = function() {
@@ -217,7 +306,9 @@ auth.clearTokens = function() {
   $el('#refresh-expires-in').innerText = '';
   auth.clearTokenRemainingCounter('#access-token-remaining');
   auth.clearTokenRemainingCounter('#refresh-token-remaining');
-  auth.setCopyButtonsEnabled(false);
+  auth.setTokenButtonsEnabled(false);
+  $el('#inspect-token').value = '';
+  auth.onInspectInput();
 };
 
 auth.startTokenRemainingCounter = function(selector, exp) {
@@ -248,9 +339,11 @@ auth.clearTokenRemainingCounter = function(selector) {
   el.innerText = '';
 };
 
-auth.setCopyButtonsEnabled = function(enabled) {
+auth.setTokenButtonsEnabled = function(enabled) {
   $el('#copy-access-token').disabled = !enabled;
   $el('#copy-refresh-token').disabled = !enabled;
+  $el('#inspect-access-token').disabled = !enabled;
+  $el('#inspect-refresh-token').disabled = !enabled;
 };
 
 auth.copyToken = function(id) {
@@ -261,6 +354,76 @@ auth.copyToken = function(id) {
     el.focus();
     el.select();
     auth.showInfo('<span style="color:#f66;">Copy failed</span>', 0);
+  }
+};
+
+auth.openTokenInfo = function(id) {
+  auth.inspectIssuedToken(id);
+  auth.selectTab('info');
+};
+
+auth.inspectIssuedToken = function(id) {
+  $el('#inspect-token').value = $el('#' + id).value;
+  auth.inspectToken();
+};
+
+auth.onInspectInput = function() {
+  auth.clearTokenInfo();
+  $el('#inspect-message').innerText = '';
+  $el('#inspect-button').disabled = !$el('#inspect-token').value.trim();
+};
+
+auth.inspectToken = function() {
+  auth.onInspectInput();
+  var token = $el('#inspect-token').value.trim();
+  if (!token) return;
+  try {
+    var json = util.decodeBase64(token);
+    var data = util.fromJSON(json);
+    if (!data || data.iss !== 'websys' || (data.typ !== 'access_token' && data.typ !== 'refresh_token')) {
+      throw new Error('INVALID_TOKEN');
+    }
+    if (!data.sub || !data.aud || !data.sid || !data.jti) {
+      throw new Error('INVALID_TOKEN');
+    }
+    auth.showTokenInfo(data);
+  } catch (e) {
+    auth.clearTokenInfo();
+    $el('#inspect-message').innerText = 'INVALID_TOKEN';
+  }
+};
+
+auth.formatTokenDateTime = function(timestamp) {
+  var ms = timestamp * 1000;
+  if (!Number.isInteger(timestamp) || !Number.isFinite(new Date(ms).getTime())) {
+    throw new Error('INVALID_TIMESTAMP');
+  }
+  return util.getDateTimeString(ms, '%YYYY-%MM-%DD %HH:%mm:%SS %Z');
+};
+
+auth.showTokenInfo = function(data) {
+  var values = {
+    typ: data.typ,
+    iss: data.iss,
+    sub: data.sub,
+    aud: data.aud,
+    sid: data.sid,
+    jti: data.jti,
+    iat: auth.formatTokenDateTime(data.iat),
+    nbf: auth.formatTokenDateTime(data.nbf),
+    exp: auth.formatTokenDateTime(data.exp)
+  };
+  for (var key in values) {
+    $el('#info-' + key).innerText = values[key];
+  }
+  auth.startTokenRemainingCounter('#info-remaining', data.exp * 1000);
+};
+
+auth.clearTokenInfo = function() {
+  auth.clearTokenRemainingCounter('#info-remaining');
+  var fields = document.querySelectorAll('#token-claims [id^="info-"]');
+  for (var i = 0; i < fields.length; i++) {
+    fields[i].innerText = '';
   }
 };
 
@@ -318,6 +481,10 @@ onLoad = function() {
   auth.registerInputEventHandler($el('#id'));
   auth.registerInputEventHandler($el('#pw'));
 
+  $el('#inspect-token').addEventListener('input', auth.onInspectInput);
+
+  auth.selectTab('get');
+  auth.onInspectInput();
   $el('#id').focus();
   auth.onInput();
 };
@@ -326,7 +493,11 @@ window.addEventListener('load', onLoad, true);
 </head>
 <body>
 <div id="wrapper">
-  <div id="login">
+  <div id="token-tabs" role="tablist">
+    <button id="get-tab" role="tab" aria-controls="login" aria-selected="true" onclick="auth.selectTab('get');">Get Token</button>
+    <button id="info-tab" role="tab" aria-controls="token-info" aria-selected="false" onclick="auth.selectTab('info');">Token Info</button>
+  </div>
+  <div id="login" role="tabpanel" aria-labelledby="get-tab">
     <div>
       <span id="led"></span><span style="margin-left:8px;" id="top-message">Enter credentials</span>
     </div>
@@ -352,6 +523,7 @@ window.addEventListener('load', onLoad, true);
       </div>
       <div style="margin-top:10px;">
         <span class="token-label">Access Token</span><button id="copy-access-token" onclick="auth.copyToken('access-token');" data-tooltip="Copy" disabled>&#x29C9;</button>
+        <button id="inspect-access-token" class="token-info-button" onclick="auth.openTokenInfo('access-token');" disabled>Info</button>
       </div>
       <textarea id="access-token" readonly spellcheck="false"></textarea>
       <div style="margin-top:4px;">
@@ -359,12 +531,62 @@ window.addEventListener('load', onLoad, true);
       </div>
       <div style="margin-top:10px;">
         <span class="token-label">Refresh Token</span><button id="copy-refresh-token" onclick="auth.copyToken('refresh-token');" data-tooltip="Copy" disabled>&#x29C9;</button>
+        <button id="inspect-refresh-token" class="token-info-button" onclick="auth.openTokenInfo('refresh-token');" disabled>Info</button>
       </div>
       <textarea id="refresh-token" readonly spellcheck="false"></textarea>
       <div style="margin-top:4px;">
         <span class="token-label">Expires in:</span> <span id="refresh-expires-in"></span><span id="refresh-token-remaining" class="token-remaining"></span>
       </div>
     </div>
+  </div>
+
+  <div id="token-info" role="tabpanel" aria-labelledby="info-tab" hidden>
+    <div class="token-label">Token</div>
+    <textarea id="inspect-token" placeholder="Enter token" spellcheck="false" autocomplete="off"></textarea>
+    <div style="margin-top:10px;">
+      <button id="inspect-button" onclick="auth.inspectToken();" disabled>Inspect Token</button>
+    </div>
+    <div id="inspect-message"></div>
+
+    <div style="margin-top:16px;color:#777;">Token claims (unverified)</div>
+    <table id="token-claims">
+      <tr>
+        <th>Token type:</th>
+        <td id="info-typ"></td>
+      </tr>
+      <tr>
+        <th>Issuer:</th>
+        <td id="info-iss"></td>
+      </tr>
+      <tr>
+        <th>Subject:</th>
+        <td id="info-sub"></td>
+      </tr>
+      <tr>
+        <th>Audience:</th>
+        <td id="info-aud"></td>
+      </tr>
+      <tr>
+        <th>Session ID:</th>
+        <td id="info-sid"></td>
+      </tr>
+      <tr>
+        <th>Token ID:</th>
+        <td id="info-jti"></td>
+      </tr>
+      <tr>
+        <th>Issued at:</th>
+        <td id="info-iat"></td>
+      </tr>
+      <tr>
+        <th>Not before:</th>
+        <td id="info-nbf"></td>
+      </tr>
+      <tr>
+        <th>Expires at:</th>
+        <td><span id="info-exp"></span><span id="info-remaining"></span></td>
+      </tr>
+    </table>
   </div>
 </div>
 </body>
