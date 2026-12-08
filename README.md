@@ -248,6 +248,8 @@ curl -X POST 'https://SERVER/auth/token.cgi' \
 
 The password is supplied as-is, without client-side hashing. Use HTTPS to protect credentials and access tokens in transit.
 
+Passwords should be at least 16 characters long and sufficiently strong. For automated API clients, dedicated accounts with randomly generated passwords are recommended.
+
 On success (HTTP 200), the server returns a JSON response:
 
 ```json
