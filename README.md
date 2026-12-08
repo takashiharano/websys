@@ -9,6 +9,7 @@ Designed for personal projects and small to medium-sized groups, it emphasizes s
 - User login, logout, and password changes
 - Session management, expiration, and session listing
 - Bearer token authentication for API clients
+- Browser-based token acquisition and inspection
 - User account management, including profile information and account status
 - Groups and individual privileges for application-level access control
 - Browser-based administration of users, groups, and sessions
@@ -60,6 +61,7 @@ server/
    |  +- revoke.cgi [755]
    |  +- revoke_impl.py [644]
    |  +- token.cgi [755]
+   |  +- token.html [644]
    |  +- token_impl.py [644]
    |
    +- libs/ [755]
@@ -98,7 +100,7 @@ server/
 Numbers in brackets indicate file permissions (octal notation). Appropriate permissions may vary depending on the server environment.
 
 - `private/websys/` stores user data, passwords, sessions, and logs outside the web document root.
-- `auth/` provides the login and password-change screens and the token issuance and revocation endpoints for API clients.
+- `auth/` provides the login and password-change screens, the browser-based token acquisition and inspection interface, and the token issuance and revocation endpoints for API clients.
 - `libs/` contains separately supplied shared libraries.
 - `websys/` contains the authentication and authorization API, client-side integration code, and configuration.
 - `websys/admin/` provides the browser-based administration interface.
@@ -161,6 +163,8 @@ General settings are defined in `public/websys/websysconf.py`, while environment
 
 `LIBS_PATH` and `LIBS_URL_PATH` are derived from `LIBS_DIR`. Change `LIBS_DIR` to relocate the shared libraries within the web document root.
 
+If `LIBS_DIR` is changed, also update the `util.js` script path in `public/auth/token.html`.
+
 User, session, and group information is maintained in text-based files under the configured data directory. Backups and migrations can be performed by copying the application files and private data, while preserving their directory layout and permissions.
 
 ## Usage
@@ -172,7 +176,8 @@ After deployment, the main endpoints are:
 | Path | Purpose |
 | --- | --- |
 | `/auth/` | Login and password-change interface |
-| `/auth/token.cgi` | API token issuance (POST) |
+| `/auth/token.html` | API token acquisition and inspection interface |
+| `/auth/token.cgi` | API token issuance and refresh (POST) |
 | `/auth/revoke.cgi` | API token revocation (POST) |
 | `/websys/admin/` | Administration interface |
 | `/websys/api.cgi` | Authentication and management API |
@@ -217,6 +222,19 @@ To use password-changing functions through the JavaScript interface, also load /
 
 API clients can authenticate using Bearer tokens instead of browser session cookies. This allows command-line tools, scripts, and other applications to access authenticated resources without using the browser-based login interface.
 
+### Using the browser-based token interface
+
+Open `https://SERVER/auth/token.html` to obtain or inspect API tokens.
+
+The interface provides two tabs:
+
+- **Get Token**: Enter a username and password to obtain an access token and a refresh token. Both tokens are displayed with their validity periods, remaining time, and copy buttons.
+- **Token Info**: Inspect a token by entering its value and clicking Inspect Token. The decoded claims, including the token type, issuer, subject, audience, session ID, token ID, issuance time, not-before time, expiration time, and remaining time, are displayed.
+
+Click the Info button next to either issued token to open the Token Info tab and inspect that token directly.
+
+Token inspection is performed locally in the browser without sending the token to the server. The displayed claims are unverified and do not indicate whether the token is currently accepted by the server.
+
 ### Obtaining an access token
 
 Send an HTTP POST request to `/auth/token.cgi` with the username and password as URL-encoded form parameters (`application/x-www-form-urlencoded`).
@@ -237,11 +255,12 @@ On success (HTTP 200), the server returns a JSON response:
   "access_token": "<access-token>",
   "token_type": "Bearer",
   "expires_in": 86400,
-  "refresh_token": "<refresh-token>"
+  "refresh_token": "<refresh-token>",
+  "refresh_expires_in": 2592000
 }
 ```
 
-The `expires_in` value indicates the access token validity period in seconds, as configured by `ACCESS_TOKEN_VALIDITY_SEC`.
+The `expires_in` and `refresh_expires_in` values indicate the access and refresh token validity periods in seconds, as configured by `ACCESS_TOKEN_VALIDITY_SEC` and `REFRESH_TOKEN_VALIDITY_SEC`, respectively. The `refresh_expires_in` field is an extension to the standard token response fields.
 
 On failure, the server returns a JSON object containing an `error` field.
 
@@ -274,7 +293,9 @@ curl -X POST 'https://SERVER/auth/token.cgi' \
 ```
 
 On success, a new access token and refresh token are returned.
+The response has the same fields as the initial token issuance response.
 The previous tokens are invalidated.
+Both validity periods are renewed from the time of issuance, while the existing token session and its session ID are retained.
 
 Clients must replace both tokens with the newly issued values.
 Reuse of a refresh token retained in the token history
@@ -315,13 +336,18 @@ The `Authorization` header takes precedence over session cookies. Browser sessio
 - Each token session has one current access token and one current refresh token.
 - The maximum number of token sessions per user is controlled by `MAX_TOKEN_SESSIONS_PER_USER` (default: 10), independently of UI sessions.
 - When the limit is exceeded, the least recently accessed token sessions are removed.
-- Token sessions can be managed through the existing session management interface.
+- Token sessions can be managed through the session management interface in `/websys/admin/`.
+- Session details include the issuance time, expiration time, and remaining time of both the current access and refresh tokens.
+- Logging out a token session through the administration interface invalidates both tokens.
 - When the access token expires, obtain new tokens using the refresh token.
 - When both tokens have expired, authenticate again.
-- Revocation and password changes invalidate the associated token sessions.
+- Token revocation invalidates the associated token session.
+- Password changes invalidate all token sessions belonging to the user.
 - Refresh token history is limited by `MAX_REFRESH_TOKEN_HISTORY`.
 
-Access and refresh tokens are server-managed credentials associated with token sessions. They must be treated as opaque values by clients. They are not self-contained JWTs and are validated against server-side token hashes.
+Access and refresh tokens are server-managed credentials associated with token sessions. They contain Base64-encoded JSON claims but are not JWTs. Tokens are validated against server-side token hashes rather than by trusting their embedded claims.
+
+API clients should treat tokens as opaque credentials. The embedded claims are available for inspection and diagnostic purposes.
 
 ### Revoking tokens
 
@@ -343,7 +369,7 @@ On success (HTTP 200), the server returns a JSON response:
 }
 ```
 
-The same response is returned if the token has already been revoked or does not exist.
+The same response is returned if the token has already been revoked, has expired, has been replaced by token rotation, or does not exist. In these cases, no session is removed.
 
 The optional `token_type_hint` parameter is ignored. An `Authorization` header is not required.
 
