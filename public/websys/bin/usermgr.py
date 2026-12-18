@@ -75,7 +75,7 @@ USER_STATUS_DATA_STRUCT = [
 #     "created_by": "John Doe",
 #     "updated_at": 1784954916.927123,
 #     "updated_by": "John Doe",
-#     "memo": "TEXT"
+#     "note": "TEXT"
 #   },
 #   ...
 # }
@@ -90,15 +90,15 @@ def get_user_dir_path(uid):
 
 # get user info
 # Returns None if the user does not exist.
-def get_user_info(uid, w_memo=False):
+def get_user_info(uid, w_note=False):
     user = None
 
     users = get_all_user_info()
     if users is not None and uid in users:
         user = users[uid]
-        if w_memo:
-            memo_text = get_user_memo_text(uid)
-            user['memo'] = memo_text
+        if w_note:
+            note_text = get_user_note_text(uid)
+            user['note'] = note_text
 
     return user
 
@@ -160,7 +160,7 @@ def count_sessions_per_user():
 # Create a user
 # pw_hash: HASH(HASH(pw + uid))
 @common.synchronized
-def add_user(uid, pw_hash, full_name=None, native_name=None, kana_name=None, localized_name=None, email=None, is_admin=False, groups='', privileges='', info1='', info2='', info3='', flags=None, memo=None, operator_full_name=''):
+def add_user(uid, pw_hash, full_name=None, native_name=None, kana_name=None, localized_name=None, email=None, is_admin=False, groups='', privileges='', info1='', info2='', info3='', flags=None, note=None, operator_full_name=''):
     if not is_valid_uid(uid):
         raise Exception('INVALID_UID')
 
@@ -179,8 +179,8 @@ def add_user(uid, pw_hash, full_name=None, native_name=None, kana_name=None, loc
     save_user_password_hash(uid, pw_hash)
     create_user_status_info(uid)
 
-    if memo is not None:
-        save_user_memo(uid, memo)
+    if note is not None:
+        save_user_note(uid, note)
 
     return user
 
@@ -214,7 +214,7 @@ def create_new_user(timestamp, uid, full_name=None, native_name=None, kana_name=
 
 # Modify a user
 @common.synchronized
-def modify_user(uid, pw_hash=None, full_name=None, native_name=None, kana_name=None, localized_name=None, email=None, is_admin=None, groups=None, a_group=None, r_group=None, privileges=None, a_privileges=None, r_privileges=None, info1=None, info2=None, info3=None, flags=None, memo=None, chg_pw=False, operator_full_name=''):
+def modify_user(uid, pw_hash=None, full_name=None, native_name=None, kana_name=None, localized_name=None, email=None, is_admin=None, groups=None, a_group=None, r_group=None, privileges=None, a_privileges=None, r_privileges=None, info1=None, info2=None, info3=None, flags=None, note=None, chg_pw=False, operator_full_name=''):
     now = util.get_timestamp()
 
     users = get_all_user_info()
@@ -295,8 +295,8 @@ def modify_user(uid, pw_hash=None, full_name=None, native_name=None, kana_name=N
         except:
             pass
 
-    if memo is not None:
-        save_user_memo(uid, memo)
+    if note is not None:
+        save_user_note(uid, note)
         updated = True
 
     if pw_hash is not None:
@@ -386,23 +386,23 @@ def save_user_password_hash(uid, pw_hash):
     util.write_file_atomically(path, pw_hash)
 
 #------------------------------------------------------------------------------
-# User memo text
+# User note text
 #------------------------------------------------------------------------------
-def get_user_memo_file_path(uid):
+def get_user_note_file_path(uid):
     user_dir_path = get_user_dir_path(uid)
-    return os.path.join(user_dir_path, 'memo.txt')
+    return os.path.join(user_dir_path, 'note.txt')
 
-def get_user_memo_text(uid):
-    path = get_user_memo_file_path(uid)
+def get_user_note_text(uid):
+    path = get_user_note_file_path(uid)
     text = util.read_text_file(path, '')
     return text
 
-def save_user_memo(uid, memo):
-    path = get_user_memo_file_path(uid)
-    if memo == '':
+def save_user_note(uid, note):
+    path = get_user_note_file_path(uid)
+    if note == '':
         util.delete_file(path)
     else:
-        util.write_file_atomically(path, memo)
+        util.write_file_atomically(path, note)
 
 #------------------------------------------------------------------------------
 # User Flags

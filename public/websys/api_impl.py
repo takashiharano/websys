@@ -207,7 +207,7 @@ def cmd_user(context):
     user_info = None
     uid = websys.get_request_param('uid')
     is_sysadmin = context.is_authorized() and context.has_permission('sysadmin')
-    w_memo = is_sysadmin and websys.get_request_param('w_memo') == '1'
+    w_note = is_sysadmin and websys.get_request_param('w_note') == '1'
 
     if uid is None:
         sid = context.get_session_id()
@@ -221,10 +221,10 @@ def cmd_user(context):
             status = 'FORBIDDEN'
         else:
             if uid == current_uid:
-                user_info = usermgr.get_user_info(uid, w_memo=w_memo)
+                user_info = usermgr.get_user_info(uid, w_note=w_note)
             else:
                 if is_sysadmin:
-                    user_info = usermgr.get_user_info(uid, w_memo=w_memo)
+                    user_info = usermgr.get_user_info(uid, w_note=w_note)
                     if user_info is None:
                         status = 'FAILED'
                 else:
@@ -276,7 +276,7 @@ def cmd_useradd(context):
     info2 = websys.get_request_param('info2', '')
     info3 = websys.get_request_param('info3', '')
     p_flags = websys.get_request_param('flags')
-    memo = websys.get_request_param('memo', '')
+    note = websys.get_request_param('note', '')
 
     if uid is None:
         websys.send_result_json('ERR_UID', body=None)
@@ -316,7 +316,7 @@ def cmd_useradd(context):
     operator_full_name = user_info['full_name']
 
     try:
-        usermgr.add_user(uid, pw_hash, full_name=full_name, native_name=native_name, kana_name=kana_name, localized_name=localized_name, email=email, is_admin=is_admin, groups=groups, privileges=privileges, info1=info1, info2=info2, info3=info3, flags=p_flags, memo=memo, operator_full_name=operator_full_name)
+        usermgr.add_user(uid, pw_hash, full_name=full_name, native_name=native_name, kana_name=kana_name, localized_name=localized_name, email=email, is_admin=is_admin, groups=groups, privileges=privileges, info1=info1, info2=info2, info3=info3, flags=p_flags, note=note, operator_full_name=operator_full_name)
         logger.write_event_log(context, 'ADD_USER', 'OK', 'target=' + uid)
         status = 'OK'
     except Exception as e:
@@ -366,7 +366,7 @@ def cmd_usermod(context):
     info2 = None
     info3 = None
     u_flags = None
-    memo = None
+    note = None
 
     if context.has_permission('sysadmin'):
         p_admin = websys.get_request_param('is_admin')
@@ -393,7 +393,7 @@ def cmd_usermod(context):
         info1 = websys.get_request_param('info1')
         info2 = websys.get_request_param('info2')
         info3 = websys.get_request_param('info3')
-        memo = websys.get_request_param('memo')
+        note = websys.get_request_param('note')
 
         p_flags = websys.get_request_param('flags')
         if p_flags is not None:
@@ -402,7 +402,7 @@ def cmd_usermod(context):
     operator_full_name = user_info['full_name']
 
     try:
-        usermgr.modify_user(uid, pw_hash, full_name=full_name, native_name=native_name, kana_name=kana_name, localized_name=localized_name, email=email, is_admin=is_admin, groups=groups, a_group=a_group, r_group=r_group, privileges=privileges, a_privileges=a_privileges, r_privileges=r_privileges, info1=info1, info2=info2, info3=info3, flags=u_flags, memo=memo, operator_full_name=operator_full_name)
+        usermgr.modify_user(uid, pw_hash, full_name=full_name, native_name=native_name, kana_name=kana_name, localized_name=localized_name, email=email, is_admin=is_admin, groups=groups, a_group=a_group, r_group=r_group, privileges=privileges, a_privileges=a_privileges, r_privileges=r_privileges, info1=info1, info2=info2, info3=info3, flags=u_flags, note=note, operator_full_name=operator_full_name)
         logger.write_event_log(context, 'MOD_USER', 'OK', 'target=' + uid)
         status = 'OK'
     except Exception as e:

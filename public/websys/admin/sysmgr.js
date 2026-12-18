@@ -14,7 +14,7 @@ main.userEditWindowW = 640;
 main.userEditWindowH = 600;
 main.userEditWindowW1 = 500;
 main.userEditWindowH1 = 480;
-main.userEditMemoH = 74;
+main.userEditNoteH = 74;
 
 main.LED_COLORS = [
   {t: 10 * util.MINUTE, color: 'led-color-green'},
@@ -1355,7 +1355,7 @@ main.editUser = function(uid) {
   if (mode == 'edit') {
     var params = {
       uid: uid,
-      w_memo: 1
+      w_note: 1
     };
     main.execCmd('user', params, main.GetUserInfoCb);
   } else {
@@ -1438,8 +1438,8 @@ main.openUserInfoEditorWindow = function(mode, uid) {
   html += '    <td><input type="text" id="info3" spellcheck="false" style="width:100%;"></td>';
   html += '  </tr>';
   html += '  <tr>';
-  html += '    <td class="user-edit-field-name">Memo</td>';
-  html += '    <td><textarea id="memo" style="width:100%;height:' + main.userEditMemoH + 'px;"></textarea></td>';
+  html += '    <td class="user-edit-field-name">Note</td>';
+  html += '    <td><textarea id="note" style="width:100%;height:' + main.userEditNoteH + 'px;" spellcheck="false"></textarea></td>';
   html += '  </tr>';
   html += '  <tr>';
   html += '    <td class="user-edit-field-name">Flags</td>';
@@ -1593,7 +1593,7 @@ main.setUserInfoToEditor = function(info) {
   $el('#info1').value = info.info1;
   $el('#info2').value = info.info2;
   $el('#info3').value = info.info3;
-  $el('#memo').value = (info.memo ? info.memo : '');
+  $el('#note').value = (info.note ? info.note : '');
   $el('#flags').value = info.flags;
   $el('#flags').dataset.tooltip = main.buildFlagsTooltip(info.flags);
 };
@@ -1619,7 +1619,7 @@ main.clearUserInfoEditor = function() {
     info2: '',
     info3: '',
     flags: '',
-    memo: ''
+    note: ''
   };
   main.setUserInfoToEditor(info);
 };
@@ -1651,7 +1651,7 @@ main.addUser = function() {
   var info2 = $el('#info2').value;
   var info3 = $el('#info3').value;
   var flags = $el('#flags').value.trim();
-  var memo = $el('#memo').value;
+  var note = $el('#note').value;
   var pw1 = $el('#pw1').value;
   var pw2 = $el('#pw2').value;
 
@@ -1726,7 +1726,7 @@ main.addUser = function() {
     info2: info2,
     info3: info3,
     flags: flags,
-    memo: memo,
+    note: note,
     pw: pw
   };
 
@@ -1750,7 +1750,7 @@ main.updateUser = function() {
   var info2 = $el('#info2').value;
   var info3 = $el('#info3').value;
   var flags = $el('#flags').value;
-  var memo = $el('#memo').value;
+  var note = $el('#note').value;
   var pw1 = $el('#pw1').value;
   var pw2 = $el('#pw2').value;
 
@@ -1817,7 +1817,7 @@ main.updateUser = function() {
     info2: info2,
     info3: info3,
     flags: flags,
-    memo: memo
+    note: note
   };
 
   if (pw) {
