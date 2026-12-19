@@ -595,8 +595,9 @@ websys.cmdUserAdd = function(arg, tbl, echo) {
   var info1 = dbg.getOptVal(arg, 'info1');
   var info2 = dbg.getOptVal(arg, 'info2');
   var info3 = dbg.getOptVal(arg, 'info3');
-  var note = dbg.getOptVal(arg, 'note');
   var flags = dbg.getOptVal(arg, 'flags');
+  var memo = dbg.getOptVal(arg, 'memo');
+  var note = dbg.getOptVal(arg, 'note');
   if (!p) p = '';
   var pw = websys.getUserPwHash(uid, p);
   var param = {
@@ -697,6 +698,23 @@ websys.cmdUserAdd = function(arg, tbl, echo) {
     }
     param.info3 = info3;
   }
+  if (flags) {
+    if (util.isInteger(flags)) {
+      param.flags = flags;
+    } else {
+      log.e('ERROR: flags should be an integer value');
+      return;
+    }
+  }
+  if (memo) {
+    try {
+      memo = eval(memo);
+    } catch (e) {
+      log.e(e);
+      return;
+    }
+    param.memo = memo;
+  }
   if (note) {
     try {
       note = eval(note);
@@ -705,14 +723,6 @@ websys.cmdUserAdd = function(arg, tbl, echo) {
       return;
     }
     param.note = note;
-  }
-  if (flags) {
-    if (util.isInteger(flags)) {
-      param.flags = flags;
-    } else {
-      log.e('ERROR: flags should be an integer value');
-      return;
-    }
   }
   var req = {
     url: websys.basePath + 'websys/api.cgi',
@@ -747,6 +757,7 @@ websys.cmdUserMod = function(arg, tbl, echo) {
   var info1 = dbg.getOptVal(arg, 'info1');
   var info2 = dbg.getOptVal(arg, 'info2');
   var info3 = dbg.getOptVal(arg, 'info3');
+  var memo = dbg.getOptVal(arg, 'memo');
   var note = dbg.getOptVal(arg, 'note');
 
   if (!uid || (admin && (admin != 'true') && (admin != 'false'))) {
@@ -891,15 +902,6 @@ websys.cmdUserMod = function(arg, tbl, echo) {
     }
     param.info3 = info3;
   }
-  if (note) {
-    try {
-      note = eval(note);
-    } catch (e) {
-      log.e(e);
-      return;
-    }
-    param.note = note;
-  }
   var flags = dbg.getOptVal(arg, 'flags');
   if (flags) {
     if (util.isInteger(flags)) {
@@ -908,6 +910,24 @@ websys.cmdUserMod = function(arg, tbl, echo) {
       log.e('ERROR: flags should be an integer value');
       return;
     }
+  }
+  if (memo) {
+    try {
+      memo = eval(memo);
+    } catch (e) {
+      log.e(e);
+      return;
+    }
+    param.memo = memo;
+  }
+  if (note) {
+    try {
+      note = eval(note);
+    } catch (e) {
+      log.e(e);
+      return;
+    }
+    param.note = note;
   }
 
   var req = {

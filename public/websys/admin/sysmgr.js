@@ -41,6 +41,7 @@ main.USER_LIST_COLUMNS = [
   {key: 'info2', label: 'Info2'},
   {key: 'info3', label: 'Info3'},
   {key: 'flags', label: 'Flags'},
+  {key: 'memo', label: 'Memo'},
   {key: 'status_info.sessions', label: 'S'},
   {key: 'status_info.login_failed_count', label: 'E'},
   {key: 'status_info.last_access', label: 'Last Access'},
@@ -472,6 +473,7 @@ main._drawUserList = function(items, sortIdx, sortOrder, searchKeyword, filter, 
     var info1 = item.info1;
     var info2 = item.info2;
     var info3 = item.info3;
+    var memo = item.memo;
 
     full_name = main.changeLetterCase(full_name, letterCase);
     native_name = main.changeLetterCase(native_name, letterCase);
@@ -497,6 +499,7 @@ main._drawUserList = function(items, sortIdx, sortOrder, searchKeyword, filter, 
     var dispInfo1 = util.escHtml(info1);
     var dispInfo2 = util.escHtml(info2);
     var dispInfo3 = util.escHtml(info3);
+    var dispMemo = util.escHtml(memo);
 
     dispGroups = main.makeFilterableFieldValueLabel('groups', dispGroups);
     dispPrivileges = main.makeFilterableFieldValueLabel('privileges', dispPrivileges);
@@ -514,6 +517,7 @@ main._drawUserList = function(items, sortIdx, sortOrder, searchKeyword, filter, 
       if (!searchFieldName || (searchFieldName == 'info1')) dispInfo1 = main.highlightKeyword(info1, searchKeyword, searchCaseSensitive);
       if (!searchFieldName || (searchFieldName == 'info2')) dispInfo2 = main.highlightKeyword(info2, searchKeyword, searchCaseSensitive);
       if (!searchFieldName || (searchFieldName == 'info3')) dispInfo3 = main.highlightKeyword(info3, searchKeyword, searchCaseSensitive);
+      if (!searchFieldName || (searchFieldName == 'memo')) dispMemo = main.highlightKeyword(memo, searchKeyword, searchCaseSensitive);
     }
 
     var editLink = '<span class="pseudo-link link-button edit-button" onclick="main.editUser(\'' + uid + '\')" aria-label="Edit" data-tooltip2="Edit">' + PENCIL_SVG + '</span>';
@@ -559,6 +563,7 @@ main._drawUserList = function(items, sortIdx, sortOrder, searchKeyword, filter, 
     htmlList += '<td class="item-list">' + dispInfo2 + '</td>';
     htmlList += '<td class="item-list">' + dispInfo3 + '</td>';
     htmlList += '<td class="item-list" style="text-align:center;" data-tooltip="' + ttFlg + '">' + flags + '</td>';
+    htmlList += '<td class="item-list">' + dispMemo + '</td>';
     htmlList += '<td class="item-list" style="text-align:right;">' + sessions + '</td>';
     htmlList += failedCount;
     htmlList += '<td class="item-list" style="text-align:center;">' + lastAccessDate + '</td>';
@@ -696,6 +701,7 @@ main.searchUserByKeyword = function(item, filterCol, key, caseSensitive, exactMa
     targets.push(item.info1);
     targets.push(item.info2);
     targets.push(item.info3);
+    targets.push(item.memo);
   }
   return main.searchByKeyword(targets, key, caseSensitive, exactMatch);
 };
@@ -1438,6 +1444,10 @@ main.openUserInfoEditorWindow = function(mode, uid) {
   html += '    <td><input type="text" id="info3" spellcheck="false" style="width:100%;"></td>';
   html += '  </tr>';
   html += '  <tr>';
+  html += '    <td class="user-edit-field-name">Memo</td>';
+  html += '    <td><input type="text" id="memo" spellcheck="false" style="width:100%;"></td>';
+  html += '  </tr>';
+  html += '  <tr>';
   html += '    <td class="user-edit-field-name">Note</td>';
   html += '    <td><textarea id="note" style="width:100%;height:' + main.userEditNoteH + 'px;" spellcheck="false"></textarea></td>';
   html += '  </tr>';
@@ -1593,6 +1603,7 @@ main.setUserInfoToEditor = function(info) {
   $el('#info1').value = info.info1;
   $el('#info2').value = info.info2;
   $el('#info3').value = info.info3;
+  $el('#memo').value = info.memo;
   $el('#note').value = (info.note ? info.note : '');
   $el('#flags').value = info.flags;
   $el('#flags').dataset.tooltip = main.buildFlagsTooltip(info.flags);
@@ -1619,6 +1630,7 @@ main.clearUserInfoEditor = function() {
     info2: '',
     info3: '',
     flags: '',
+    memo: '',
     note: ''
   };
   main.setUserInfoToEditor(info);
@@ -1651,6 +1663,7 @@ main.addUser = function() {
   var info2 = $el('#info2').value;
   var info3 = $el('#info3').value;
   var flags = $el('#flags').value.trim();
+  var memo = $el('#memo').value;
   var note = $el('#note').value;
   var pw1 = $el('#pw1').value;
   var pw2 = $el('#pw2').value;
@@ -1726,6 +1739,7 @@ main.addUser = function() {
     info2: info2,
     info3: info3,
     flags: flags,
+    memo: memo,
     note: note,
     pw: pw
   };
@@ -1750,6 +1764,7 @@ main.updateUser = function() {
   var info2 = $el('#info2').value;
   var info3 = $el('#info3').value;
   var flags = $el('#flags').value;
+  var memo = $el('#memo').value;
   var note = $el('#note').value;
   var pw1 = $el('#pw1').value;
   var pw2 = $el('#pw2').value;
@@ -1817,6 +1832,7 @@ main.updateUser = function() {
     info2: info2,
     info3: info3,
     flags: flags,
+    memo: memo,
     note: note
   };
 

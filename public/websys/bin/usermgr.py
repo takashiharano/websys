@@ -35,6 +35,7 @@ USER_DATA_STRUCT = [
     {'name': 'info2'},
     {'name': 'info3'},
     {'name': 'flags', 'type': 'int'},
+    {'name': 'memo'},
     {'name': 'created_at', 'type': 'float'},
     {'name': 'created_by'},
     {'name': 'updated_at', 'type': 'float'},
@@ -71,6 +72,7 @@ USER_STATUS_DATA_STRUCT = [
 #     "info2": "Info2",
 #     "info3": "Info3",
 #     "flags": 0,
+#     "memo": "Memo",
 #     "created_at": 1667047612.967891,
 #     "created_by": "John Doe",
 #     "updated_at": 1784954916.927123,
@@ -160,7 +162,7 @@ def count_sessions_per_user():
 # Create a user
 # pw_hash: HASH(HASH(pw + uid))
 @common.synchronized
-def add_user(uid, pw_hash, full_name=None, native_name=None, kana_name=None, localized_name=None, email=None, is_admin=False, groups='', privileges='', info1='', info2='', info3='', flags=None, note=None, operator_full_name=''):
+def add_user(uid, pw_hash, full_name=None, native_name=None, kana_name=None, localized_name=None, email=None, is_admin=False, groups='', privileges='', info1='', info2='', info3='', flags=None, memo=None, note=None, operator_full_name=''):
     if not is_valid_uid(uid):
         raise Exception('INVALID_UID')
 
@@ -172,7 +174,7 @@ def add_user(uid, pw_hash, full_name=None, native_name=None, kana_name=None, loc
     elif uid in users:
         raise Exception('ALREADY_EXISTS')
 
-    user = create_new_user(now, uid, full_name, native_name, kana_name, localized_name, email, is_admin, groups, privileges, info1, info2, info3, flags, operator_full_name=operator_full_name)
+    user = create_new_user(now, uid, full_name, native_name, kana_name, localized_name, email, is_admin, groups, privileges, info1, info2, info3, flags, memo, operator_full_name=operator_full_name)
 
     users[uid] = user
     save_users(users)
@@ -184,7 +186,7 @@ def add_user(uid, pw_hash, full_name=None, native_name=None, kana_name=None, loc
 
     return user
 
-def create_new_user(timestamp, uid, full_name=None, native_name=None, kana_name=None, localized_name=None, email='', is_admin=False, groups='', privileges='', info1='', info2='', info3='', flags=None, operator_full_name=''):
+def create_new_user(timestamp, uid, full_name=None, native_name=None, kana_name=None, localized_name=None, email='', is_admin=False, groups='', privileges='', info1='', info2='', info3='', flags=None, memo=None, operator_full_name=''):
     if flags is None:
         u_flags = U_FLG_NEED_PW_CHANGE
     else:
@@ -204,6 +206,7 @@ def create_new_user(timestamp, uid, full_name=None, native_name=None, kana_name=
         'info2': info2,
         'info3': info3,
         'flags': u_flags,
+        'memo': memo,
         'created_at': timestamp,
         'created_by': operator_full_name,
         'updated_at': timestamp,
@@ -214,7 +217,7 @@ def create_new_user(timestamp, uid, full_name=None, native_name=None, kana_name=
 
 # Modify a user
 @common.synchronized
-def modify_user(uid, pw_hash=None, full_name=None, native_name=None, kana_name=None, localized_name=None, email=None, is_admin=None, groups=None, a_group=None, r_group=None, privileges=None, a_privileges=None, r_privileges=None, info1=None, info2=None, info3=None, flags=None, note=None, chg_pw=False, operator_full_name=''):
+def modify_user(uid, pw_hash=None, full_name=None, native_name=None, kana_name=None, localized_name=None, email=None, is_admin=None, groups=None, a_group=None, r_group=None, privileges=None, a_privileges=None, r_privileges=None, info1=None, info2=None, info3=None, flags=None, memo=None, note=None, chg_pw=False, operator_full_name=''):
     now = util.get_timestamp()
 
     users = get_all_user_info()
@@ -294,6 +297,10 @@ def modify_user(uid, pw_hash=None, full_name=None, native_name=None, kana_name=N
             updated = True
         except:
             pass
+
+    if memo is not None:
+        user['memo'] = memo
+        updated = True
 
     if note is not None:
         save_user_note(uid, note)
