@@ -438,7 +438,7 @@ def load_user_password_hash(uid):
     return util.read_text_file(path)
 
 def save_user_password_hash(uid, pw_hash):
-    salt = util.random_string(32)
+    salt = util.random_bytes(16).hex()
     iterations = websysconf.PASSWORD_HASH_ITERATIONS
     stretched_hash = generate_password_hash(pw_hash, salt, iterations)
     data = build_password_hash_string(stretched_hash, salt, iterations)
