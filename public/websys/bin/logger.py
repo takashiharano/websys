@@ -26,7 +26,7 @@ def write_log(data):
 #----------------------------------------------------------
 def write_status_log(op_type, status, uid, addr, host, ua, sid, info=''):
     now = util.get_timestamp()
-    date_time = util.get_datetime_str(now, fmt='%Y-%m-%dT%H:%M:%S.%f')
+    date_time = util.get_datetime_string(now, fmt='%Y-%m-%dT%H:%M:%S.%f')
     data = date_time
     data += '\t'
     data += str(now)

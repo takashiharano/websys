@@ -277,6 +277,6 @@ def dir_item(info, delete_enable):
             html += ' onclick="fm.delete(this.dataset.file)">X</span>'
 
     html += '</td>'
-    html += '<td style="padding-left:10px;">' + util.get_datetime_str(info['mtime'], fmt='%Y-%m-%d %H:%M:%S') + '</td>'
+    html += '<td style="padding-left:10px;">' + util.get_datetime_string(info['mtime'], fmt='%Y-%m-%d %H:%M:%S') + '</td>'
     html += '</tr>'
     return html

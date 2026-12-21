@@ -81,7 +81,7 @@ def remove_item_value(items, ritems):
 
 def write_error_log_file(s):
     path = websysconf.LOG_DIR_PATH + '/error.log'
-    t = util.get_datetime_str()
+    t = util.get_datetime_string()
     s = '---\n[' + t + ']\n' + s
     util.append_text_file(path, s)
 
