@@ -391,19 +391,8 @@ def generate_password_hash(src_pw_hash, salt, iterations):
     algorithm = websysconf.HASH_ALGORITHM
     data = (src_pw_hash + salt).encode()
 
-    import time
-    import hashlib
-    start = time.perf_counter()
-    cpu_start = time.process_time()
-
     for i in range(iterations):
         data = util.get_hash_bytes(data, algorithm)
-
-    elapsed = time.perf_counter() - start
-    cpu_elapsed = time.process_time() - cpu_start
-
-    util.log('Elapsed: ' + str(elapsed))
-    util.log('CPU: ' + str(cpu_elapsed))
 
     hash_hex = data.hex()
     return hash_hex
