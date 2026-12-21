@@ -205,7 +205,7 @@ def build_token(now, uid, sid, token_type, validity_sec):
     exp = now + validity_sec
     r1 = util.generate_uuid()
     r2 = util.generate_uuid()
-    jti = util.hash(r1 + r2, 'SHA-256')
+    jti = util.get_hash_string(r1 + r2, 'SHA-256')
     audience = 'api' if token_type == 'access_token' else 'auth'
 
     # RFC 7519 Section 4.1: registered claims (reference, non-JWT format)
@@ -225,7 +225,7 @@ def build_token(now, uid, sid, token_type, validity_sec):
     token_value = util.encode_base64(token_json)
 
     token_info = {
-        'hash': util.hash(token_value, 'SHA-256'),
+        'hash': util.get_hash_string(token_value, 'SHA-256'),
         'iat': now,
         'exp': exp
     }
@@ -296,7 +296,7 @@ def find_token(token, token_type=None, sessions=None):
         return None
 
     token_entry = None
-    token_hash = util.hash(token, 'SHA-256')
+    token_hash = util.get_hash_string(token, 'SHA-256')
     for entry in entries:
         if entry['hash'] == token_hash:
             token_entry = {
@@ -410,7 +410,7 @@ def generate_session_id(uid):
     r = util.generate_uuid()
     timestamp = util.get_unixtime_millis()
     input = str(timestamp) + '_' + uid + '_' + r
-    sid = util.hash(input, websysconf.HASH_ALGORITHM)
+    sid = util.get_hash_string(input, websysconf.HASH_ALGORITHM)
     if is_anonymous:
         sid = 'x_' + sid
     return sid

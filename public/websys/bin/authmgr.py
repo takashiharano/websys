@@ -112,9 +112,8 @@ def authenticate(uid, pw_hash):
             status = 'EXPIRED'
             break
 
-        user_pw_hash = usermgr.get_user_password_hash(uid)
-        pw_hash2 = util.hash(pw_hash, websysconf.HASH_ALGORITHM)
-        if pw_hash2 != user_pw_hash:
+        verified = usermgr.verify_user_password(uid, pw_hash)
+        if not verified:
             user_status_info['login_failed_count'] += 1
             user_status_info['login_failed_time'] = now
             usermgr.write_user_status_info(uid, user_status_info)

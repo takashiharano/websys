@@ -160,7 +160,7 @@ def count_sessions_per_user():
     return session_counts
 
 # Create a user
-# pw_hash: HASH(HASH(pw + uid))
+# pw_hash: HASH(pw + uid)
 @common.synchronized
 def add_user(uid, pw_hash, full_name=None, native_name=None, kana_name=None, localized_name=None, email=None, is_admin=False, groups='', privileges='', info1='', info2='', info3='', flags=None, memo=None, note=None, operator_full_name=''):
     if not is_valid_uid(uid):
@@ -385,12 +385,76 @@ def get_user_password_hash_file_path(uid):
     return os.path.join(user_dir_path, 'password.txt')
 
 def get_user_password_hash(uid):
+    return load_user_password_hash(uid)
+
+def generate_password_hash(src_pw_hash, salt, iterations):
+    algorithm = websysconf.HASH_ALGORITHM
+    data = (src_pw_hash + salt).encode()
+
+    import time
+    import hashlib
+    start = time.perf_counter()
+    cpu_start = time.process_time()
+
+    for i in range(iterations):
+        data = util.get_hash_bytes(data, algorithm)
+
+    elapsed = time.perf_counter() - start
+    cpu_elapsed = time.process_time() - cpu_start
+
+    util.log('Elapsed: ' + str(elapsed))
+    util.log('CPU: ' + str(cpu_elapsed))
+
+    hash_hex = data.hex()
+    return hash_hex
+
+def build_password_hash_string(pw_hash, salt, iterations):
+    # hash$salt$N
+    data = pw_hash + '$' + salt + '$' + str(iterations)
+    return data
+
+def verify_user_password(uid, src_pw_hash):
+    if src_pw_hash is None:
+        return False
+
+    data = get_user_password_hash(uid)
+    if not data:
+        return False
+
+    items = data.split('$')
+
+    if len(items) == 1:
+        expected_hash = items[0]
+        actual_hash = util.get_hash_string(src_pw_hash, websysconf.HASH_ALGORITHM)
+    elif len(items) == 3:
+        expected_hash = items[0]
+        salt = items[1]
+
+        try:
+            iterations = int(items[2])
+        except ValueError:
+            return False
+
+        if iterations < 1 or iterations > websysconf.PASSWORD_HASH_ITERATIONS_MAX:
+            return False
+
+        actual_hash = generate_password_hash(src_pw_hash, salt, iterations)
+    else:
+        return False
+
+    return actual_hash == expected_hash
+
+def load_user_password_hash(uid):
     path = get_user_password_hash_file_path(uid)
     return util.read_text_file(path)
 
 def save_user_password_hash(uid, pw_hash):
+    salt = util.random_string(32)
+    iterations = websysconf.PASSWORD_HASH_ITERATIONS
+    stretched_hash = generate_password_hash(pw_hash, salt, iterations)
+    data = build_password_hash_string(stretched_hash, salt, iterations)
     path = get_user_password_hash_file_path(uid)
-    util.write_file_atomically(path, pw_hash)
+    util.write_file_atomically(path, data)
 
 #------------------------------------------------------------------------------
 # User note text

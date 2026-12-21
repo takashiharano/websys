@@ -268,7 +268,7 @@ def cmd_useradd(context):
     kana_name = websys.get_request_param('kana_name')
     localized_name = websys.get_request_param('localized_name')
     email = websys.get_request_param('email')
-    pw = websys.get_request_param('pw')
+    pw_hash = websys.get_request_param('pw')
     p_admin = websys.get_request_param('is_admin')
     p_groups = websys.get_request_param('groups', '')
     p_privileges = websys.get_request_param('privileges')
@@ -283,10 +283,9 @@ def cmd_useradd(context):
         websys.send_result_json('ERR_UID', body=None)
         return
 
-    if pw is None:
+    if pw_hash is None:
         websys.send_result_json('ERR_PW', body=None)
         return
-    pw_hash = util.hash(pw, websysconf.HASH_ALGORITHM)
 
     if full_name is None:
         full_name = uid
@@ -351,10 +350,7 @@ def cmd_usermod(context):
     localized_name = websys.get_request_param('localized_name')
     email = websys.get_request_param('email')
 
-    pw = websys.get_request_param('pw')
-    pw_hash = None
-    if pw is not None:
-        pw_hash = util.hash(pw, websysconf.HASH_ALGORITHM)
+    pw_hash = websys.get_request_param('pw')
 
     is_admin = None
     groups = None
@@ -444,16 +440,14 @@ def cmd_passwd(context):
         websys.send_result_json('ERR_UID', body=None)
         return
 
-    pw = websys.get_request_param('pw')
-    if pw is None or pw == '':
+    pw_hash = websys.get_request_param('pw')
+    if pw_hash is None or pw_hash == '':
         websys.send_result_json('ERR_PW', body=None)
         return
 
-    if is_blacklisted_password(uid, pw):
+    if is_blacklisted_password(uid, pw_hash):
         websys.send_result_json('ERR_PW_BLACKLISTED', body=None)
         return
-
-    pw_hash = util.hash(pw, websysconf.HASH_ALGORITHM)
 
     own_uid = context.get_user_id()
     target = 'self' if uid == own_uid else uid
@@ -476,7 +470,7 @@ def cmd_passwd(context):
 
 def is_blacklisted_password(uid, pw_hash):
     for blocked_pw in websysconf.PASSWORD_BLACKLIST:
-        blocked_hash = util.hash(blocked_pw + uid, websysconf.HASH_ALGORITHM)
+        blocked_hash = util.get_hash_string(blocked_pw + uid, websysconf.HASH_ALGORITHM)
         if pw_hash == blocked_hash:
             return True
     return False
