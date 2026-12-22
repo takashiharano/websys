@@ -21,7 +21,7 @@ def get_system_log():
 #----------------------------------------------------------
 # Write Log
 def write_log(data):
-    util.append_line_to_text_file(LOG_FILE_PATH, data, max=1000)
+    util.append_line_to_text_file(LOG_FILE_PATH, data, max=3000)
 
 #----------------------------------------------------------
 def write_status_log(op_type, status, uid, addr, host, ua, sid, info=''):
