@@ -23,7 +23,7 @@ def proc_issue():
         return {'status': 'INVALID_REQUEST'}
 
     context = websys.WebContext()
-    pw_hash = util.hash(password + username, websysconf.HASH_ALGORITHM)
+    pw_hash = util.get_hash_string(password + username, websysconf.HASH_ALGORITHM)
 
     login_result = websys.login(context, username, pw_hash, api_login=True)
 
