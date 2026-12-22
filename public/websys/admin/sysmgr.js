@@ -1365,7 +1365,8 @@ main.editUser = function(uid) {
     };
     main.execCmd('user', params, main.GetUserInfoCb);
   } else {
-    $el('#flags').value = '1';
+    $el('#flags').value = '3';
+    main.onInputFlags();
     $el('#uid').focus();
   }
   $el('#flags').addEventListener('input', main.onInputFlags);

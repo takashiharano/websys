@@ -15,9 +15,9 @@ import sessionmgr
 
 USER_LIST_FILE_PATH = websysconf.DATA_DIR + '/users.tsv'
 USER_ROOT_PATH = websysconf.USER_ROOT_PATH
-PW_RESET_LOGIN_EXPIRE_SEC = websysconf.PW_RESET_LOGIN_EXPIRE_SEC
 
 U_FLG_NEED_PW_CHANGE = 1
+U_FLG_TEMPORARY_PW = 1 << 1
 U_FLG_DISABLED = 1 << 2
 U_FLG_INVALID_DATA = 1 << 7
 
@@ -188,7 +188,7 @@ def add_user(uid, pw_hash, full_name=None, native_name=None, kana_name=None, loc
 
 def create_new_user(timestamp, uid, full_name=None, native_name=None, kana_name=None, localized_name=None, email='', is_admin=False, groups='', privileges='', info1='', info2='', info3='', flags=None, memo=None, operator_full_name=''):
     if flags is None:
-        u_flags = U_FLG_NEED_PW_CHANGE
+        u_flags = U_FLG_NEED_PW_CHANGE | U_FLG_TEMPORARY_PW
     else:
         u_flags = parse_int(flags)
 
@@ -310,6 +310,7 @@ def modify_user(uid, pw_hash=None, full_name=None, native_name=None, kana_name=N
         save_user_password_hash(uid, pw_hash)
         if chg_pw:
             user['flags'] = unset_user_flag(user['flags'], U_FLG_NEED_PW_CHANGE)
+            user['flags'] = unset_user_flag(user['flags'], U_FLG_TEMPORARY_PW)
         update_user_status_info(uid, 'pw_changed_at', now)
 
     if updated:
@@ -471,9 +472,9 @@ def is_disabled(user_info):
     return has_user_flag(user_info, U_FLG_DISABLED)
 
 def is_expired(user_info, now):
-    if has_user_flag(user_info, U_FLG_NEED_PW_CHANGE):
+    if has_user_flag(user_info, U_FLG_TEMPORARY_PW):
         updated_at = user_info['updated_at']
-        if updated_at != 0 and round(now - updated_at) > PW_RESET_LOGIN_EXPIRE_SEC:
+        if updated_at != 0 and round(now - updated_at) > websysconf.TEMPORARY_PW_VALIDITY_SEC:
             return True
     return False
 

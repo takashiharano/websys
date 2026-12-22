@@ -9,7 +9,7 @@ websys.ST_CHANGE_PW = 3;
 
 websys.USER_FLAGS = [
   'U_FLG_NEED_PW_CHANGE',
-  '',
+  'U_FLG_TEMPORARY_PW',
   'U_FLG_DISABLED',
   '',
   '',
