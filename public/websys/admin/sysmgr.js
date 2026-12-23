@@ -2352,7 +2352,7 @@ main.setPasswordTextMode = function(m) {
 
 main.setRandomPassword = function() {
   var chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-  var v = util.randomString(chars, 12);
+  var v = util.randomString(chars, websys.passwordMinLength);
   $el('#pw1').value = v;
   $el('#pw2').value = v;
   main.setPasswordTextMode('T');

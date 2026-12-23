@@ -74,6 +74,17 @@ websys.openChangePwDialog = function() {
   $el('#websys-pw1').focus();
 };
 
+websys.validatePassword = function(pw) {
+  var MIN_LEN = websys.passwordMinLength;
+  if (pw.length < MIN_LEN) {
+    return 'Password must be at least ' + MIN_LEN + ' characters.';
+  }
+  if (/\s/.test(pw)) {
+    return 'Password must not contain whitespace.';
+  }
+  return null;
+};
+
 websys.changePw = function() {
   var uid = websys.getUserId();
   var pw1 = $el('#websys-pw1').value;
@@ -83,10 +94,10 @@ websys.changePw = function() {
     m = 'Password is required';
   } else if (pw1 != pw2) {
     m = 'Password mismatched';
-  } else if (!/^\S{8,}$/.test(pw1)) {
-    m = 'Password must be at least 8 characters.';
   } else if (!uid) {
     m = 'Not logged in';
+  } else {
+    m = websys.validatePassword(pw1);
   }
   if (m) {
     websys.showInfotip(m);

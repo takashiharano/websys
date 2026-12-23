@@ -16,5 +16,6 @@ def main():
     js += 'websys.requestScrambleKey = \'' + websysconf.SCRAMBLE_KEY_1 + '\';\n'
     js += 'websys.responseScrambleKey = \'' + websysconf.SCRAMBLE_KEY_2 + '\';\n'
     js += 'websys.hashAlgorithm = \'' + websysconf.HASH_ALGORITHM + '\';\n'
+    js += 'websys.passwordMinLength = ' + str(websysconf.PASSWORD_MIN_LENGTH) + ';\n'
 
     util.send_response(js, 'text/javascript')

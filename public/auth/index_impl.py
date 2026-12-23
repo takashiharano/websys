@@ -311,8 +311,8 @@ auth.checkPw = function(pw1, pw2) {
   var m;
   if (pw1 != pw2) {
     m = 'Password mismatched';
-  } else if (!/^\\S{8,}$/.test(pw1)) {
-    m = 'Password must be at least 8 characters.';
+  } else {
+    m = websys.validatePassword(pw1);
   }
   if (m) {
     auth.textseq($el('#message'), m, 2, auth.onTextSeqCompleted);
