@@ -135,6 +135,14 @@ This is a temporary bootstrap account and must be deleted once a separate admini
 
 **Do not retain or reuse the bootstrap `admin` account for regular administration.**
 
+### Password management
+
+New user accounts are created with temporary passwords and mandatory password changes by default. Temporary passwords expire after the period configured by `TEMPORARY_PW_VALIDITY_SEC`.
+
+The browser-based password change interface requires passwords to be at least `PASSWORD_MIN_LENGTH` characters long and contain no whitespace. The password change API also rejects passwords listed in `PASSWORD_BLACKLIST`.
+
+Passwords are stored as salted, iterated hashes using the configured `HASH_ALGORITHM` and `PASSWORD_HASH_ITERATIONS`.
+
 ## Configuration
 
 General settings are defined in `public/websys/websysconf.py`, while environment-specific settings are defined in `public/websys/websysenv.py`. They include:
@@ -150,20 +158,31 @@ General settings are defined in `public/websys/websysconf.py`, while environment
 | `SCRAMBLE_KEY_3` | XB64 key for text-file viewing |
 | `DATA_DIR` | Directory used for persistent data |
 | `LOGIN_SCREEN_TYPE` | Login screen type (0: single input, 1: separate username and password inputs) |
-| `SESSION_TIMEOUT_SEC` | Browser session inactivity timeout |
+| `SESSION_COOKIE_NAME` | Browser session cookie name (default: `sid`) |
+| `SESSION_TIMEOUT_SEC` | Browser session inactivity timeout (default: 7 days) |
 | `ACCESS_TOKEN_VALIDITY_SEC` | Access token validity period from issuance (default: 1 day) |
 | `REFRESH_TOKEN_VALIDITY_SEC` | Refresh token validity period from issuance (default: 30 days) |
 | `MAX_REFRESH_TOKEN_HISTORY` | Maximum refresh token history per token session, including the current token (default: 10) |
 | `MAX_UI_SESSIONS_PER_USER` | Maximum UI sessions per account (default: 5) |
 | `MAX_TOKEN_SESSIONS_PER_USER` | Maximum token sessions per account (default: 10) |
-| `LOGIN_FAILURE_MAX` | Number of failed login attempts before locking |
-| `LOGIN_LOCK_PERIOD_SEC` | Login lock duration |
-| `ANONYMOUS_SESSION_PERIOD_SEC` | Lifetime of anonymous sessions |
+| `LOGIN_FAILURE_MAX` | Number of failed login attempts before locking (default: 10) |
+| `LOGIN_LOCK_PERIOD_SEC` | Login lock duration (default: 180 seconds) |
+| `ANONYMOUS_SESSION_PERIOD_SEC` | Lifetime of anonymous sessions (default: 365 days) |
+| `TEMPORARY_PW_VALIDITY_SEC` | Temporary password validity period (default: 7 days) |
+| `PASSWORD_MIN_LENGTH` | Minimum password length enforced by the browser-side password validation (default: 12) |
+| `PASSWORD_BLACKLIST` | List of disallowed passwords |
+| `HASH_ALGORITHM` | Hash algorithm used for password hashing (default: `SHA-256`) |
+| `PASSWORD_HASH_ITERATIONS` | Number of hash iterations used when storing new passwords (default: 250000) |
+| `PASSWORD_HASH_ITERATIONS_MAX` | Maximum accepted iteration count when verifying stored password hashes (default: 1000000) |
+| `DEFAULT_HTTP_SCRAMBLE` | Whether XB64 scrambling is enabled by default for HTTP requests and responses (default: `True`) |
+| `USE_HOSTNAME` | Whether to resolve client IP addresses to hostnames (default: `True`) |
 | `LOG_FILE_PATH` | System log location |
 
-`LIBS_PATH` and `LIBS_URL_PATH` are derived from `LIBS_DIR`. Change `LIBS_DIR` to relocate the shared libraries within the web document root.
-
 If `LIBS_DIR` is changed, also update the `util.js` script path in `public/auth/token.html`.
+
+`DEFAULT_HTTP_SCRAMBLE` controls the default use of XB64 scrambling for HTTP requests and responses. Bearer-authenticated requests and the token issuance and revocation endpoints do not use XB64 scrambling, regardless of this setting.
+
+XB64 scrambling is a form of obfuscation, not encryption, and does not replace HTTPS.
 
 User, session, and group information is maintained in text-based files under the configured data directory. Backups and migrations can be performed by copying the application files and private data, while preserving their directory layout and permissions.
 
@@ -229,7 +248,7 @@ Open `https://SERVER/auth/token.html` to obtain or inspect API tokens.
 The interface provides two tabs:
 
 - **Get Token**: Enter a username and password to obtain an access token and a refresh token. Both tokens are displayed with their validity periods, remaining time, and copy buttons.
-- **Token Info**: Inspect a token by entering its value and clicking Inspect Token. The decoded claims, including the token type, issuer, subject, audience, session ID, token ID, issuance time, not-before time, expiration time, and remaining time, are displayed.
+- **Token Info**: Inspect a token and view its decoded claims and validity information.
 
 Click the Info button next to either issued token to open the Token Info tab and inspect that token directly.
 
@@ -248,7 +267,7 @@ curl -X POST 'https://SERVER/auth/token.cgi' \
 
 The password is supplied as-is, without client-side hashing. Use HTTPS to protect credentials and access tokens in transit.
 
-Passwords should be at least 16 characters long and sufficiently strong. For automated API clients, dedicated accounts with randomly generated passwords are recommended.
+For automated API clients, dedicated accounts with strong, randomly generated passwords of at least 16 characters are recommended.
 
 On success (HTTP 200), the server returns a JSON response:
 
