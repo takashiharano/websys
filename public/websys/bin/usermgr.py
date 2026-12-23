@@ -388,6 +388,17 @@ def get_user_password_hash_file_path(uid):
 def get_user_password_hash(uid):
     return load_user_password_hash(uid)
 
+def generate_password_hash_string(src_pw_hash, salt=None, iterations=None):
+    if salt is None:
+        salt = util.random_bytes(16).hex()
+
+    if iterations is None:
+        iterations = websysconf.PASSWORD_HASH_ITERATIONS
+
+    stretched_hash = generate_password_hash(src_pw_hash, salt, iterations)
+    data = build_password_hash_string(stretched_hash, salt, iterations)
+    return data
+
 def generate_password_hash(src_pw_hash, salt, iterations):
     algorithm = websysconf.HASH_ALGORITHM
     data = (src_pw_hash + salt).encode()
@@ -438,11 +449,8 @@ def load_user_password_hash(uid):
     path = get_user_password_hash_file_path(uid)
     return util.read_text_file(path)
 
-def save_user_password_hash(uid, pw_hash):
-    salt = util.random_bytes(16).hex()
-    iterations = websysconf.PASSWORD_HASH_ITERATIONS
-    stretched_hash = generate_password_hash(pw_hash, salt, iterations)
-    data = build_password_hash_string(stretched_hash, salt, iterations)
+def save_user_password_hash(uid, src_pw_hash):
+    data = generate_password_hash_string(src_pw_hash)
     path = get_user_password_hash_file_path(uid)
     util.write_file_atomically(path, data)
 
